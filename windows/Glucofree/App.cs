@@ -93,6 +93,7 @@ sealed class TrayApp : ApplicationContext
     {
         var menu = _menu;
         menu.Items.Clear();
+        menu.Items.Add(new ToolStripMenuItem("Glucofree " + L.Version) { Enabled = false });
         menu.Items.Add(L.t("Ver gráfica", "Show graph"), null, (_, _) => ShowPanel());
         menu.Items.Add(L.t("Actualizar ahora", "Refresh now"), null, (_, _) => { _nextFetch = DateTime.MinValue; _ = TickAsync(); });
         menu.Items.Add(L.t("Silenciar alertas 30 min", "Snooze alerts 30 min"), null, (_, _) => _alerts.Snooze(DateTime.UtcNow, TimeSpan.FromMinutes(30)));

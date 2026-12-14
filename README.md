@@ -98,6 +98,11 @@ Sin servidores propios ni telemetría: las apps solo hablan con `*.libreview.io`
 
 ---
 
+## Versions / Versiones
+
+Current version in [VERSION](VERSION), history in [CHANGELOG.md](CHANGELOG.md).
+Versión actual en [VERSION](VERSION), historial en [CHANGELOG.md](CHANGELOG.md).
+
 ## Build / Compilar
 
 ```bash

@@ -9,6 +9,10 @@ plugins {
 val keyFile = File(System.getProperty("user.home"), ".glucofree/keystore.properties")
 val keys = Properties().apply { if (keyFile.exists()) keyFile.inputStream().use(::load) }
 
+// La versión se define una sola vez, en el archivo VERSION de la raíz.
+val appVersion = rootDir.resolve("../VERSION").readText().trim()
+val (major, minor, patch) = appVersion.split(".").map(String::toInt)
+
 android {
     namespace = "com.glucofree"
     compileSdk = 35
@@ -16,8 +20,8 @@ android {
         applicationId = "com.glucofree"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = major * 10_000 + minor * 100 + patch
+        versionName = appVersion
     }
     if (keys.isNotEmpty()) {
         signingConfigs.create("release") {

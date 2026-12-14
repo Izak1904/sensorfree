@@ -50,12 +50,17 @@ static class Installer
         link.WorkingDirectory = Folder;
         link.Save();
 
-        using (var run = Registry.CurrentUser.CreateSubKey(RunKey))
-            run.SetValue("Glucofree", $"\"{Target}\"");
+        // Solo en la primera instalación: al actualizar se respeta lo que elegiste.
+        using (var installed = Registry.CurrentUser.OpenSubKey(UninstallKey))
+            if (installed is null)
+            {
+                using var run = Registry.CurrentUser.CreateSubKey(RunKey);
+                run.SetValue("Glucofree", $"\"{Target}\"");
+            }
 
         using var key = Registry.CurrentUser.CreateSubKey(UninstallKey);
         key.SetValue("DisplayName", "Glucofree");
-        key.SetValue("DisplayVersion", Application.ProductVersion.Split('+')[0]);
+        key.SetValue("DisplayVersion", L.Version);
         key.SetValue("Publisher", "Glucofree");
         key.SetValue("DisplayIcon", Target);
         key.SetValue("InstallLocation", Folder);

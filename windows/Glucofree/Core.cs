@@ -18,6 +18,8 @@ public static class L
 
     public static string t(string es, string en) => English ? en : es;
 
+    public static string Version => Application.ProductVersion.Split('+')[0];
+
     public const int TermsVersion = 1;
     public static string Legal => t(
         "1. Glucofree NO es un producto sanitario ni una aplicación médica. Ninguna autoridad sanitaria la ha evaluado ni aprobado.\n\n2. No la uses para diagnosticar ni para decidir insulina, comida o medicamentos. Confirma con la app oficial o un glucómetro y consulta a tu médico.\n\n3. Los datos pueden ser erróneos, llegar tarde o no llegar, y las alertas pueden fallar. No dependas de ella para tu seguridad y mantén las alarmas oficiales. En una emergencia llama a los servicios de emergencia.\n\n4. La usas bajo tu propia responsabilidad y riesgo.\n\n5. Se entrega TAL CUAL, sin garantías. En la máxima medida permitida por la ley, los autores y colaboradores no responden de lesiones, muerte, daños, pérdida de datos ni bloqueo de cuentas derivados de usarla o de no poder usarla.\n\n6. No está afiliada ni respaldada por Abbott. FreeStyle, Libre, LibreLink y LibreLinkUp son marcas de Abbott. Usa una interfaz no oficial que puede ir contra los términos de Abbott.\n\n7. Usa solo tu cuenta, o datos que su titular te haya autorizado a ver.\n\nSi no estás de acuerdo, no uses la app.",

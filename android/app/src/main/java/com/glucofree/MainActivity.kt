@@ -154,6 +154,7 @@ class MainActivity : Activity() {
         button(L.t("Permitir funcionar en segundo plano", "Allow background activity")) { askBattery() }
         label(L.t("Glucofree no es una aplicación médica. La usas bajo tu propia responsabilidad y riesgo.", "Glucofree is not a medical app. You use it at your own risk and responsibility."), 12f)
         button(L.t("Aviso legal", "Legal notice")) { showTerms(false) }
+        label("Glucofree ${packageManager.getPackageInfo(packageName, 0).versionName}", 12f)
 
         val scroll = ScrollView(this).apply {
             setBackgroundColor(0xFF111622.toInt())
