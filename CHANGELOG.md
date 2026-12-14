@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 1.4.0 — 2026-12-14
+- Windows: redesigned window: a dark dashboard next to the tray with the reading, graph and Summary, Analysis and Day by day tabs. / Ventana rediseñada: un panel oscuro junto a la bandeja con la lectura, la gráfica y las pestañas Resumen, Análisis y Día a día.
+
 ## 1.3.0 — 2026-12-14
 - Tap (phone) or click (PC) any statistic to see what it means. / Toca (teléfono) o haz clic (PC) en cualquier estadística para ver qué significa.
 

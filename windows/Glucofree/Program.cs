@@ -15,19 +15,8 @@ if (args is ["--render", var folder])
         using (var g = Graphics.FromImage(bmp)) draw(g);
         bmp.Save(Path.Combine(folder, name), ImageFormat.Png);
     }
-    var view = new GraphWindow { CursorUtc = DateTime.UtcNow.AddHours(-4) };
-    Save("panel.png", Draw.PanelSize, g => Draw.Panel(g, 2, s, snap, snap.History, view, null, DateTime.UtcNow));
     var history = new HistoryStore(null);
     history.Add(snap.History);
-    var week = history.Between(DateTime.UtcNow.AddDays(-7), DateTime.UtcNow);
-    var stats = Stats.Compute(week, 7);
-    var analysis = Analysis.Compute(week, history.Between(DateTime.UtcNow.AddDays(-14), DateTime.UtcNow.AddDays(-7)), 7, s);
-    Save("stats.png", new Size(StatsPainter.Width, StatsPainter.Height(stats, analysis)), g =>
-    {
-        g.Clear(Draw.Background);
-        g.ScaleTransform(2, 2);
-        StatsPainter.Paint(g, s, stats, analysis, "Sensor: demo", 14);
-    });
     Save("widget.png", Draw.WidgetSize, g => Draw.Widget(g, 2, s, snap, DateTime.UtcNow));
     Save("tray.png", new Size(110, 30), g =>
     {
@@ -39,14 +28,15 @@ if (args is ["--render", var folder])
             g.DrawImage(icon, 8 + i * 42, 14, 32, 32);
         }
     });
-    // La ventana real, para comprobar que se abre y se pinta.
+    // La ventana principal, pestaña por pestaña.
     using var form = new MainForm(s, () => history, () => (snap, null), () => "Sensor: demo", () => { });
-    form.Show();
-    Application.DoEvents();
-    using (var shot = new Bitmap(form.Width, form.Height))
+    string[] names = ["panel.png", "analisis.png", "dias.png"];
+    for (int tab = 0; tab < names.Length; tab++)
     {
-        form.DrawToBitmap(shot, new Rectangle(Point.Empty, form.Size));
-        shot.Save(Path.Combine(folder, "mainform.png"), ImageFormat.Png);
+        form.Tab = tab;
+        using var shot = new Bitmap(MainForm.Logical.Width * 3 / 2, MainForm.Logical.Height * 3 / 2);
+        using (var g = Graphics.FromImage(shot)) form.Render(g, 1.5f);
+        shot.Save(Path.Combine(folder, names[tab]), ImageFormat.Png);
     }
     return;
 }

@@ -27,7 +27,7 @@ public sealed class GraphWindow
     }
 }
 
-/// <summary>Todo lo que se dibuja: icono de la bandeja, widget y parte superior de la ventana.</summary>
+/// <summary>Todo lo que se dibuja: icono de la bandeja, widget y gráfica.</summary>
 public static class Draw
 {
     public static readonly Color Background = Color.FromArgb(17, 22, 34);
@@ -130,53 +130,7 @@ public static class Draw
         Text(g, stale ? L.t($"hace {r.AgeMinutes(now)} min", $"{r.AgeMinutes(now)} min ago") : s.Unit + (s.Demo ? " · DEMO" : ""), 10, FontStyle.Regular, Muted, 13, 33);
     }
 
-    public static readonly Size PanelSize = new(720, 340);
-
-    public static readonly RectangleF GraphArea = new(20, 112, 680, 188);
-
-    public static void Panel(Graphics g, float scale, Settings s, Snapshot? snap, IReadOnlyList<Reading> history, GraphWindow view, string? error, DateTime now)
-    {
-        Setup(g, scale);
-        g.Clear(Background);
-        if (snap is null)
-        {
-            Text(g, "Glucofree", 22, FontStyle.Bold, Color.White, 20, 18);
-            using var font = new Font("Segoe UI", 13, GraphicsUnit.Pixel);
-            using var brush = new SolidBrush(Muted);
-            g.DrawString(error ?? L.t("Conectando…", "Connecting…"), font, brush, new RectangleF(20, 60, 680, 260));
-            return;
-        }
-
-        var r = snap.Current;
-        var level = s.LevelOf(r, now);
-        var color = ColorOf(level);
-        var value = s.Format(r.Mgdl);
-        Text(g, value, 64, FontStyle.Bold, color, 18, 4);
-        using (var font = new Font("Segoe UI", 64, FontStyle.Bold, GraphicsUnit.Pixel))
-        {
-            float w = g.MeasureString(value, font, PointF.Empty, StringFormat.GenericTypographic).Width;
-            Text(g, level == Level.Stale ? "" : r.Arrow, 44, FontStyle.Bold, Color.White, 28 + w, 18);
-        }
-        Text(g, s.Unit + (s.Demo ? " · DEMO" : ""), 13, FontStyle.Regular, Muted, 20, 84);
-        int age = r.AgeMinutes(now);
-        var label = level switch
-        {
-            Level.Stale => L.t("Sin datos recientes", "No recent data"),
-            Level.UrgentLow => L.t("Muy baja", "Very low"),
-            Level.Low => L.t("Baja", "Low"),
-            Level.High => L.t("Alta", "High"),
-            _ => L.t("En rango", "In range"),
-        };
-        Text(g, label, 15, FontStyle.Bold, color, 240, 22);
-        Text(g, age == 0 ? L.t("ahora mismo", "just now") : L.t($"hace {age} min", $"{age} min ago"), 13, FontStyle.Regular, Muted, 240, 44);
-        if (error is not null) Text(g, L.t("⚠ sin conexión", "⚠ offline"), 12, FontStyle.Regular, ColorOf(Level.High), 240, 64);
-
-        Graph(g, GraphArea, s, history, view, now);
-        Text(g, L.t($"{view.Hours} h · rueda: moverse · Ctrl+rueda: zoom", $"{view.Hours} h · wheel: move · Ctrl+wheel: zoom"), 10, FontStyle.Regular, Muted, 20, 312);
-        Text(g, L.t("No es una app médica · clic derecho: volver a ahora", "Not a medical app · right click: back to now"), 10, FontStyle.Regular, Muted, 20, 325);
-    }
-
-    static void Graph(Graphics g, RectangleF area, Settings s, IReadOnlyList<Reading> history, GraphWindow view, DateTime now)
+    public static void Graph(Graphics g, RectangleF area, Settings s, IReadOnlyList<Reading> history, GraphWindow view, DateTime now)
     {
         var to = now - view.Back;
         var from = to.AddHours(-view.Hours);
