@@ -1,0 +1,15 @@
+bin/
+obj/
+dist/
+build/
+.gradle/
+.kotlin/
+local.properties
+*.apk
+*.keystore
+*.jks
+.env
+settings.json
+.claude/
+.vscode/
+.idea/

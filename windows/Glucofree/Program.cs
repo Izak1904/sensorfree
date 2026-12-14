@@ -1,0 +1,46 @@
+using System.Drawing.Imaging;
+using Glucofree;
+
+ApplicationConfiguration.Initialize();
+
+// --render <carpeta>: genera imágenes de muestra con datos de demostración.
+if (args is ["--render", var folder])
+{
+    Directory.CreateDirectory(folder);
+    var s = new Settings();
+    var snap = await new DemoSource().FetchAsync();
+    void Save(string name, Size size, Action<Graphics> draw)
+    {
+        using var bmp = new Bitmap(size.Width * 2, size.Height * 2);
+        using (var g = Graphics.FromImage(bmp)) draw(g);
+        bmp.Save(Path.Combine(folder, name), ImageFormat.Png);
+    }
+    Save("panel.png", Draw.PanelSize, g => Draw.Panel(g, 2, s, snap, null, DateTime.UtcNow));
+    Save("widget.png", Draw.WidgetSize, g => Draw.Widget(g, 2, s, snap, DateTime.UtcNow));
+    Save("tray.png", new Size(110, 30), g =>
+    {
+        g.Clear(Color.FromArgb(31, 78, 150));
+        var samples = new[] { ("105", Level.InRange), ("62", Level.Low), ("245", Level.High), ("48", Level.UrgentLow), ("?", Level.Stale) };
+        for (int i = 0; i < samples.Length; i++)
+        {
+            using var icon = Draw.TrayBitmap(samples[i].Item1, samples[i].Item2, 32);
+            g.DrawImage(icon, 8 + i * 42, 14, 32, 32);
+        }
+    });
+    return;
+}
+
+using var mutex = new Mutex(true, "Glucofree.SingleInstance", out bool first);
+if (!first) return;
+
+// Nadie usa la app sin aceptar antes el aviso legal.
+var settings = Settings.Load();
+L.Set(settings.Language);
+if (settings.AcceptedTerms < L.TermsVersion)
+{
+    using var terms = new TermsForm();
+    if (terms.ShowDialog() != DialogResult.OK) return;
+    settings.AcceptedTerms = L.TermsVersion;
+    settings.Save();
+}
+Application.Run(new TrayApp(args.Contains("--demo")));

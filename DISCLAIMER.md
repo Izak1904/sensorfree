@@ -1,0 +1,25 @@
+# Legal notice / Aviso legal
+
+## English
+
+1. Glucofree is NOT a medical device or a medical application. No health authority has reviewed or approved it.
+2. Do not use it to diagnose or to decide on insulin, food or medication. Confirm with the official app or a glucose meter and talk to your doctor.
+3. Readings can be wrong, late or missing, and alerts can fail. Do not rely on it for your safety and keep the official alarms on. In an emergency call emergency services.
+4. You use it at your own risk and responsibility.
+5. It is provided AS IS, without warranty. To the fullest extent permitted by law, the authors and contributors are not liable for injury, death, damages, data loss or account suspension arising from using it or being unable to use it.
+6. It is not affiliated with or endorsed by Abbott. FreeStyle, Libre, LibreLink and LibreLinkUp are Abbott trademarks. It uses an unofficial interface that may breach Abbott's terms.
+7. Use only your own account, or data its owner has authorised you to see.
+
+If you do not agree, do not download, install or use the app.
+
+## Español
+
+1. Glucofree NO es un producto sanitario ni una aplicación médica. Ninguna autoridad sanitaria la ha evaluado ni aprobado.
+2. No la uses para diagnosticar ni para decidir insulina, comida o medicamentos. Confirma con la app oficial o un glucómetro y consulta a tu médico.
+3. Los datos pueden ser erróneos, llegar tarde o no llegar, y las alertas pueden fallar. No dependas de ella para tu seguridad y mantén las alarmas oficiales. En una emergencia llama a los servicios de emergencia.
+4. La usas bajo tu propia responsabilidad y riesgo.
+5. Se entrega TAL CUAL, sin garantías. En la máxima medida permitida por la ley, los autores y colaboradores no responden de lesiones, muerte, daños, pérdida de datos ni bloqueo de cuentas derivados de usarla o de no poder usarla.
+6. No está afiliada ni respaldada por Abbott. FreeStyle, Libre, LibreLink y LibreLinkUp son marcas de Abbott. Usa una interfaz no oficial que puede ir contra los términos de Abbott.
+7. Usa solo tu cuenta, o datos que su titular te haya autorizado a ver.
+
+Si no estás de acuerdo, no descargues, instales ni uses la app.

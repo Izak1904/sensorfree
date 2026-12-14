@@ -1,0 +1,98 @@
+# Glucofree
+
+[English](#english) · [Español](#español)
+
+![Glucofree](docs/panel.png)
+
+---
+
+## English
+
+Your FreeStyle Libre glucose level always in sight, on Android and Windows 10/11.
+
+> ## ⚠️ This is NOT a medical app
+> **You use it entirely at your own risk and responsibility.** Do not use it to make treatment decisions, and do not
+> rely on its alerts for your safety. No warranty; to the fullest extent permitted by law the authors are not liable
+> for any harm. Not affiliated with Abbott. **Read the full [legal notice](DISCLAIMER.md) before downloading.**
+
+**Status: beta.** Tested with simulated data and a simulated server, not yet against a real LibreLinkUp account.
+
+### Download
+Get `Glucofree.exe` (Windows) and `Glucofree.apk` (Android) from [Releases](../../releases). The files are not signed
+by a store, so Windows SmartScreen and Android will warn you before running them.
+
+### Set up your account
+The sensor sends data to the LibreLink app, which uploads it to Abbott's cloud. Glucofree reads it every minute.
+
+1. In **LibreLink**: *Connected apps* → *LibreLinkUp* → invite an email address.
+2. Install **LibreLinkUp**, create the account with that email, accept the invitation and terms.
+3. Type that email and password into Glucofree.
+
+### Windows
+Coloured number in the system tray, draggable floating widget, 12-hour graph, low/high/no-data alerts, start with
+Windows. On Windows 11, drag the icon out of the `^` menu onto the taskbar.
+
+### Android 8.0+
+Number in the status bar and on the lock screen, floating bubble, alerts with snooze. After installing, grant the two
+permissions (floating window, background activity) and remove battery restrictions for Glucofree.
+
+**Watches and bands:** a notification is sent when the value changes by more than 15 mg/dL (adjustable).
+**Huawei Watch GT 5 Pro:** in Huawei Health go to *Devices* → your watch → *Notifications*, turn them on and enable
+Glucofree. The watch may stay silent while you are using the phone.
+
+### Privacy
+No servers of our own, no telemetry: the apps only talk to `*.libreview.io`. The password is stored encrypted.
+
+---
+
+## Español
+
+Tu nivel de glucosa FreeStyle Libre siempre a la vista, en Android y en Windows 10/11.
+
+> ## ⚠️ Esta NO es una aplicación médica
+> **La usas totalmente bajo tu propia responsabilidad y riesgo.** No la uses para decidir tratamientos ni dependas
+> de sus alertas para tu seguridad. Sin garantías; en la máxima medida permitida por la ley los autores no responden
+> de ningún daño. No está afiliada a Abbott. **Lee el [aviso legal](DISCLAIMER.md) completo antes de descargar.**
+
+**Estado: beta.** Probada con datos y un servidor simulados, todavía no con una cuenta real de LibreLinkUp.
+
+### Descarga
+Baja `Glucofree.exe` (Windows) y `Glucofree.apk` (Android) desde [Releases](../../releases). No están firmados por
+una tienda, así que Windows SmartScreen y Android te avisarán antes de abrirlos.
+
+### Preparar la cuenta
+El sensor envía los datos a la app LibreLink, que los sube a la nube de Abbott. Glucofree los lee cada minuto.
+
+1. En **LibreLink**: *Apps conectadas* → *LibreLinkUp* → invita a un correo.
+2. Instala **LibreLinkUp**, crea la cuenta con ese correo y acepta la invitación y los términos.
+3. Escribe ese correo y contraseña en Glucofree.
+
+### Windows
+Número con color en la bandeja, widget flotante que se arrastra, gráfica de 12 horas, alertas de baja/alta/sin datos
+e inicio con Windows. En Windows 11 arrastra el icono desde la flecha `^` hasta la barra de tareas.
+
+### Android 8.0+
+Número en la barra de estado y en la pantalla de bloqueo, burbuja flotante y alertas con «silenciar». Tras instalar,
+concede los dos permisos (ventana flotante y segundo plano) y quita las restricciones de batería a Glucofree.
+
+**Relojes y pulseras:** envía una notificación cuando el valor cambia más de 15 mg/dL (ajustable).
+**Huawei Watch GT 5 Pro:** en Huawei Health ve a *Dispositivos* → tu reloj → *Notificaciones*, actívalas y marca
+Glucofree. El reloj puede no avisar mientras estás usando el teléfono.
+
+### Privacidad
+Sin servidores propios ni telemetría: las apps solo hablan con `*.libreview.io`. La contraseña se guarda cifrada.
+
+---
+
+## Build / Compilar
+
+```bash
+dotnet run --project windows/Tests
+dotnet publish windows/Glucofree -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
+cd android && ./gradlew testDebugUnitTest assembleRelease
+```
+
+## Credits / Créditos
+
+Inspired by / Inspirado en [F1ATB/Gluco-Monitor](https://github.com/F1ATB/Gluco-Monitor). Protocol cross-checked with
+[nightscout-librelink-up](https://github.com/timoschlueter/nightscout-librelink-up). [MIT License](LICENSE).
