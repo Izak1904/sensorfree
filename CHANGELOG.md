@@ -2,6 +2,11 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 1.1.1 — 2026-12-14
+- Android no longer installs updates itself (Google Play Protect blocked 1.1.0): it notifies you and opens the official
+  download page / Android ya no instala las actualizaciones por sí mismo (Google Play Protect bloqueaba la 1.1.0):
+  avisa y abre la página oficial de descarga.
+
 ## 1.1.0 — 2026-12-14
 - Move back through the graph and read any point / Retrocede en la gráfica y consulta cualquier punto.
 - Local 90-day history, statistics, advanced analysis and CSV export / Historial local de 90 días, estadísticas, análisis avanzado y exportación a CSV.

@@ -100,7 +100,7 @@ class GlucoseService : Service() {
         return START_STICKY
     }
 
-    /** Una vez al día avisa si hay versión nueva; instalar siempre lo decide la persona. */
+    /** Una vez al día avisa si hay versión nueva; descargarla siempre lo decide la persona. */
     private fun checkUpdate() {
         val now = System.currentTimeMillis()
         if (!prefs.checkUpdates || now - prefs.lastUpdateCheck < HistoryStore.DAY_MS) return
@@ -112,7 +112,7 @@ class GlucoseService : Service() {
                 ID_UPDATE, Notification.Builder(this, "status")
                     .setSmallIcon(R.drawable.ic_launcher)
                     .setContentTitle(L.t("Actualización disponible", "Update available"))
-                    .setContentText(L.t("Toca para instalar la versión ${update.version}", "Tap to install version ${update.version}"))
+                    .setContentText(L.t("Toca para ver la versión ${update.version}", "Tap to see version ${update.version}"))
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .build()

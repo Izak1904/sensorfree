@@ -53,15 +53,13 @@ class CoreTest {
         file.delete()
     }
 
-    @Test fun updaterOnlyAcceptsNewerOfficialFiles() {
-        val good = "https://github.com/Izak1904/glucofree/releases/download/x/Glucofree.apk"
-        fun release(tag: String, url: String, digest: String) =
-            """{"tag_name":"$tag","assets":[{"name":"Glucofree.apk","browser_download_url":"$url","digest":"$digest"}]}"""
+    @Test fun updaterOnlyOffersNewerReleasesFromTheOfficialPage() {
+        fun release(tag: String, asset: String) = """{"tag_name":"$tag","assets":[{"name":"$asset"}]}"""
         val list = "[" + listOf(
-            release("v1.0.2-beta", good, "sha256:aa"), release("v1.2.0", good, "sha256:bb"),
-            release("v9.0.0", "https://evil.example/Glucofree.apk", "sha256:cc"), release("v8.0.0", good, "")
+            release("v1.0.2-beta", "Glucofree.apk"), release("v1.2.0", "Glucofree.apk"),
+            release("v9.0.0", "Otra.apk"), release("v8.0.0/../x", "Glucofree.apk")
         ).joinToString(",") + "]"
-        assertEquals("bb", Updater.pick(list, "1.1.0")!!.sha256)
+        assertEquals("https://github.com/Izak1904/glucofree/releases/tag/v1.2.0", Updater.pick(list, "1.1.0")!!.page)
         assertEquals(null, Updater.pick(list, "1.2.0"))
     }
 

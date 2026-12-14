@@ -197,8 +197,10 @@ class MainActivity : Activity() {
                 val update = result.getOrNull()
                 if (update != null) AlertDialog.Builder(this)
                     .setTitle(L.t("Actualización disponible", "Update available"))
-                    .setMessage(L.t("Hay una versión nueva: ${update.version}. ¿Instalarla ahora?", "A new version is available: ${update.version}. Install it now?"))
-                    .setPositiveButton(L.t("Instalar", "Install")) { _, _ -> install(update) }
+                    .setMessage(L.t("Hay una versión nueva: ${update.version}. Se abrirá la página oficial para descargarla.", "A new version is available: ${update.version}. The official page will open so you can download it."))
+                    .setPositiveButton(L.t("Descargar", "Download")) { _, _ ->
+                        runCatching { Updater.open(this, update) }
+                    }
                     .setNegativeButton(L.t("Ahora no", "Not now"), null)
                     .show()
                 else if (manual) toast(
@@ -206,19 +208,6 @@ class MainActivity : Activity() {
                     else L.t("No se pudo comprobar.", "Could not check.")
                 )
             }
-        }.start()
-    }
-
-    private fun install(update: Update) {
-        if (!packageManager.canRequestPackageInstalls()) {
-            toast(L.t("Permite que Glucofree instale actualizaciones y vuelve a intentarlo.", "Allow Glucofree to install updates, then try again."))
-            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            return
-        }
-        toast(L.t("Descargando…", "Downloading…"))
-        Thread {
-            runCatching { Updater.install(applicationContext, update) }
-                .onFailure { e -> runOnUiThread { toast(L.t("No se pudo actualizar: ", "Could not update: ") + e.message) } }
         }.start()
     }
 
