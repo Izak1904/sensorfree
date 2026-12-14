@@ -49,7 +49,7 @@ Glucofree. The watch may stay silent while you are using the phone.
 
 ### History, statistics and updates
 Move back through the graph (PC: mouse wheel; phone: buttons and finger). Statistics include time in range, GMI,
-variability, risk indexes, hourly pattern, daily table and CSV export. The cloud only returns about 12 hours, so history
+variability, risk indexes, hourly pattern, daily table and CSV export; tap or click any of them to see what it means. The cloud only returns about 12 hours, so history
 builds up from the moment you install (kept 90 days, only on your device). The apps check GitHub once a day for a new
 version and download it if you agree: Windows installs it; Android saves the APK to Downloads and you tap it to install (Android 9 and older use the browser).
 
@@ -102,7 +102,7 @@ Glucofree. El reloj puede no avisar mientras estás usando el teléfono.
 
 ### Historial, estadísticas y actualizaciones
 Retrocede en la gráfica (PC: rueda del ratón; teléfono: botones y dedo). Las estadísticas incluyen tiempo en rango, GMI,
-variabilidad, índices de riesgo, patrón por hora, resumen diario y exportación a CSV. La nube solo entrega unas 12 horas,
+variabilidad, índices de riesgo, patrón por hora, resumen diario y exportación a CSV; toca o haz clic en cualquiera para ver qué significa. La nube solo entrega unas 12 horas,
 así que el historial se acumula desde que instalas (90 días, solo en tu equipo). Las apps consultan GitHub una vez al día
 por si hay versión nueva y la descargan si aceptas: Windows la instala; Android guarda el APK en Descargas y lo tocas para instalarlo (Android 9 y anteriores usan el navegador).
 

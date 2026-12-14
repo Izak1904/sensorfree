@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 1.3.0 — 2026-12-14
+- Tap (phone) or click (PC) any statistic to see what it means. / Toca (teléfono) o haz clic (PC) en cualquier estadística para ver qué significa.
+
 ## 1.2.0 — 2026-12-14
 - Android: the main screen shows the reading, graph, statistics and analysis; settings moved to the ☰ menu. / La pantalla principal muestra lectura, gráfica, estadísticas y análisis; la configuración pasa al menú ☰.
 - Windows: clicking the floating widget or tray icon opens one window with levels and statistics. / Un clic en el flotante o en el icono abre una ventana con niveles y estadísticas.

@@ -26,8 +26,11 @@ static class StatsPainter
 
     static string Duration(int minutes) => minutes < 60 ? $"{minutes} min" : $"{minutes / 60} h {minutes % 60:00} min";
 
-    public static void Paint(Graphics g, Settings set, Stats? s, Analysis? analysis, string sensor, int? hover)
+    public static void Paint(Graphics g, Settings set, Stats? s, Analysis? analysis, string sensor, int? hover, List<(RectangleF Area, string Name)>? hits = null)
     {
+        // Zonas que al pulsarlas muestran su explicación.
+        hits?.Clear();
+        void Hit(float x, float y, float width, float height, string name) => hits?.Add((new RectangleF(x, y, width, height), name));
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
         var muted = Draw.Muted;
@@ -52,6 +55,7 @@ static class StatsPainter
         for (int i = 0; i < tiles.Length; i++)
         {
             var r = new RectangleF(16 + i % 4 * 174, 12 + i / 4 * 90, 166, 82);
+            Hit(r.X, r.Y, r.Width, r.Height, tiles[i].Item1);
             using (var brush = new SolidBrush(Card))
             using (var path = Draw.Rounded(r, 8)) g.FillPath(brush, path);
             Text(g, tiles[i].Item1, 12, muted, r.X + 10, r.Y + 8);
@@ -60,6 +64,7 @@ static class StatsPainter
         }
 
         Text(g, L.t("Tiempo en rango", "Time in range"), 17, Color.White, 16, 200, FontStyle.Bold);
+        Hit(16, 198, 688, 50, L.t("Tiempo en rango", "Time in range"));
         (string, double, Color)[] ranges =
         [
             (L.t("Muy alta", "Very high") + $" > {set.Format(250)}", s.VeryHigh, VeryHigh),
@@ -81,12 +86,18 @@ static class StatsPainter
         {
             var (name, share, color) = ranges[i];
             float y = 256 + i * 22;
+            Hit(16, y, 440, 22, name);
             using (var brush = new SolidBrush(color)) g.FillEllipse(brush, 18, y + 4, 9, 9);
             Text(g, name, 13, Color.White, 36, y);
             Text(g, $"{share * 100:0.0} %", 13, Color.White, 210, y, FontStyle.Bold);
             Text(g, Duration((int)Math.Round(share * 1440)) + L.t(" al día", " a day"), 13, muted, 280, y);
         }
 
+        Hit(476, 254, 228, 58, L.t("Bajas", "Lows"));
+        Hit(476, 314, 228, 58, L.t("Altas", "Highs"));
+        Hit(16, 380, 460, 20, L.t("Noche", "Night"));
+        if (sensor.Length > 0) Hit(16, 401, 460, 20, "Sensor");
+        Hit(16, 426, 688, 26, L.t("Patrón por hora del día", "Pattern by hour of day"));
         Text(g, L.t("Bajas (< ", "Lows (< ") + set.Format(70) + ")", 13, muted, 480, 256);
         Text(g, L.t($"{s.Lows.Count} episodios", $"{s.Lows.Count} episodes"), 17, Color.White, 480, 272, FontStyle.Bold);
         Text(g, L.t("el más largo ", "longest ") + Duration(s.Lows.LongestMinutes), 12, muted, 480, 294);
@@ -150,6 +161,7 @@ static class StatsPainter
         if (analysis is not null)
         {
             Text(g, L.t("Observaciones", "Observations"), 17, Color.White, 16, top, FontStyle.Bold);
+            Hit(16, top, 300, 26, L.t("Observaciones", "Observations"));
             top += 30;
             foreach (var line in analysis.Insights)
             {
@@ -158,9 +170,11 @@ static class StatsPainter
             }
             top += 16;
             Text(g, L.t("Análisis avanzado", "Advanced analysis"), 17, Color.White, 16, top, FontStyle.Bold);
+            Hit(16, top, 300, 26, L.t("Análisis avanzado", "Advanced analysis"));
             top += 30;
             foreach (var m in analysis.Metrics)
             {
+                Hit(16, top, 688, 24, m.Name);
                 Text(g, m.Name, 13, muted, 16, top);
                 Text(g, m.Value, 13, Color.White, 280, top, FontStyle.Bold);
                 Text(g, m.Note, 13, muted, 420, top);
@@ -170,6 +184,7 @@ static class StatsPainter
         }
 
         Text(g, L.t("Día a día", "Day by day"), 17, Color.White, 16, top, FontStyle.Bold);
+        Hit(16, top, 688, 46, L.t("Día a día", "Day by day"));
         float[] cols = [16, 160, 250, 330, 410, 510, 570, 640];
         string[] head = [L.t("Fecha", "Date"), L.t("Promedio", "Average"), L.t("Mín", "Min"), L.t("Máx", "Max"),
             L.t("En rango", "In range"), L.t("Bajas", "Lows"), L.t("Altas", "Highs"), L.t("Datos", "Data")];
@@ -202,6 +217,7 @@ sealed class MainForm : Form
     Stats? _stats;
     Analysis? _analysis;
     int? _hover;
+    readonly List<(RectangleF Area, string Name)> _hits = [];
     (HistoryStore?, DateTime?) _shown;
 
     sealed class Surface : Control
@@ -236,7 +252,8 @@ sealed class MainForm : Form
         // Al guardar, la ventana puede cerrarse y abrirse de nuevo: se llama fuera del clic.
         setup.Click += (_, _) => BeginInvoke(configure);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
-        bar.Controls.AddRange([_period, export, setup]);
+        var hint = new Label { Text = L.t("Clic en una estadística: qué significa", "Click a statistic: what it means"), AutoSize = true, Margin = new Padding(12, 8, 0, 0) };
+        bar.Controls.AddRange([_period, export, setup, hint]);
 
         _scroll.Controls.Add(_surface);
         Controls.Add(_scroll);
@@ -256,7 +273,7 @@ sealed class MainForm : Form
         _surface.Paint += (_, e) =>
         {
             e.Graphics.ScaleTransform(Factor, Factor);
-            StatsPainter.Paint(e.Graphics, _settings, _stats, _analysis, _sensor(), _hover);
+            StatsPainter.Paint(e.Graphics, _settings, _stats, _analysis, _sensor(), _hover, _hits);
         };
         _surface.MouseMove += (_, e) =>
         {
@@ -264,10 +281,18 @@ sealed class MainForm : Form
             var a = StatsPainter.HourChart;
             int? hour = a.Contains(x, y) ? (int)Math.Round((x - a.X) / a.Width * 23) : null;
             if (hour != _hover) { _hover = hour; _surface.Invalidate(); }
+            _surface.Cursor = HitAt(x, y) is null ? Cursors.Default : Cursors.Hand;
+        };
+        _surface.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left && HitAt(e.X / Factor, e.Y / Factor) is { } name && Glossary.Explain(name) is { } text)
+                MessageBox.Show(this, text, name);
         };
         _surface.MouseEnter += (_, _) => _scroll.Focus();
         Load += (_, _) => Reload();
     }
+
+    string? HitAt(float x, float y) => _hits.FirstOrDefault(h => h.Area.Contains(x, y)).Name;
 
     void SetupGraphMouse()
     {

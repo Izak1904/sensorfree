@@ -1,6 +1,7 @@
 package com.glucofree
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.graphics.Typeface
 import android.view.View
 import android.widget.AdapterView
@@ -37,21 +38,34 @@ class StatsSection(private val activity: Activity, private val prefs: Prefs) {
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
         column.addView(spinner)
+        column.addView(TextView(activity).apply {
+            text = L.t("Toca una estadística para ver qué significa.", "Tap a statistic to see what it means.")
+            textSize = 12f
+            setTextColor(MUTED)
+        })
         column.addView(content)
     }
 
-    private fun text(value: String, size: Float = 14f, color: Int = WHITE, bold: Boolean = false) {
-        content.addView(TextView(activity).apply {
+    /** Si hay explicación, al tocar la vista se muestra. */
+    private fun explainable(view: View, name: String) {
+        val explanation = Glossary.explain(name) ?: return
+        view.setOnClickListener {
+            AlertDialog.Builder(activity).setTitle(name.removePrefix("● ")).setMessage(explanation).setPositiveButton("OK", null).show()
+        }
+    }
+
+    private fun text(value: String, size: Float = 14f, color: Int = WHITE, bold: Boolean = false): TextView =
+        TextView(activity).apply {
             text = value
             textSize = size
             setTextColor(color)
             if (bold) typeface = Typeface.DEFAULT_BOLD
-        })
-    }
+            content.addView(this)
+        }
 
     private fun title(value: String) {
         text("")
-        text(value, 18f, bold = true)
+        explainable(text("$value  ⓘ", 18f, bold = true), value)
     }
 
     /** Nombre a la izquierda, valor a la derecha y nota debajo. */
@@ -61,7 +75,8 @@ class StatsSection(private val activity: Activity, private val prefs: Prefs) {
         line.addView(TextView(activity).apply { text = value; setTextColor(WHITE); typeface = Typeface.DEFAULT_BOLD })
         line.setPadding(0, (6 * d).toInt(), 0, 0)
         content.addView(line)
-        if (note.isNotEmpty()) text(note, 12f, MUTED)
+        explainable(line, name)
+        if (note.isNotEmpty()) explainable(text(note, 12f, MUTED), name)
     }
 
     private fun chart(view: View, height: Int) = content.addView(view, LinearLayout.LayoutParams(-1, (height * d).toInt()))

@@ -78,6 +78,20 @@ var changes = new ChangeNotifier();
 Check("avisa por cambios hacia arriba y abajo", changes.Change(100, 15) == 0 && changes.Change(115, 15) is null
     && changes.Change(116, 15) == 16 && changes.Change(132, 15) == 16 && changes.Change(125, 15) is null && changes.Change(115, 15) == -17);
 
+// Ninguna estadística se queda sin explicación, en ninguno de los dos idiomas.
+var month = (await new DemoSource().FetchAsync()).History;
+var split = DateTime.UtcNow.AddDays(-14);
+foreach (var language in new[] { "es", "en" })
+{
+    L.Set(language);
+    var report = Analysis.Compute(month.Where(r => r.TimeUtc >= split).ToList(), month.Where(r => r.TimeUtc < split).ToList(), 14, new Settings())!;
+    var missing = report.Metrics.Select(m => m.Name).Where(n => Glossary.Explain(n) is null).ToList();
+    Check($"explicaciones ({language}): {report.Metrics.Count} índices {string.Join(", ", missing)}", report.Metrics.Count >= 18 && missing.Count == 0);
+}
+L.Set("es");
+Check("la explicación más específica gana", Glossary.Explain("Bajadas rápidas") != Glossary.Explain("Baja 54–69")
+    && Glossary.Explain("Episodios bajos vs. anterior") != Glossary.Explain("Episodios bajos"));
+
 return failures;
 
 sealed class FakeServer : HttpMessageHandler
