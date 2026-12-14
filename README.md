@@ -15,7 +15,8 @@ Your FreeStyle Libre glucose level always in sight, on Android and Windows 10/11
 > rely on its alerts for your safety. No warranty; to the fullest extent permitted by law the authors are not liable
 > for any harm. Not affiliated with Abbott. **Read the full [legal notice](DISCLAIMER.md) before downloading.**
 
-**Status: beta.** Tested with simulated data and a simulated server, not yet against a real LibreLinkUp account.
+**Status: beta.** Working with a real LibreLinkUp account on Windows and Android, with watch notifications received on a
+Huawei Watch GT 5 Pro. Being tried out over several days (since December 2026).
 
 ### Download
 Get `Glucofree.exe` (Windows) and `Glucofree.apk` (Android) from [Releases](../../releases). The files are not signed
@@ -60,7 +61,8 @@ Tu nivel de glucosa FreeStyle Libre siempre a la vista, en Android y en Windows 
 > de sus alertas para tu seguridad. Sin garantías; en la máxima medida permitida por la ley los autores no responden
 > de ningún daño. No está afiliada a Abbott. **Lee el [aviso legal](DISCLAIMER.md) completo antes de descargar.**
 
-**Estado: beta.** Probada con datos y un servidor simulados, todavía no con una cuenta real de LibreLinkUp.
+**Estado: beta.** Funciona con una cuenta real de LibreLinkUp en Windows y Android, y los avisos llegan a un
+Huawei Watch GT 5 Pro. En periodo de prueba durante varios días (desde diciembre de 2026).
 
 ### Descarga
 Baja `Glucofree.exe` (Windows) y `Glucofree.apk` (Android) desde [Releases](../../releases). No están firmados por
