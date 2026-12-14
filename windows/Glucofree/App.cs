@@ -1,4 +1,5 @@
 using System.Media;
+using System.Net.NetworkInformation;
 using Microsoft.Win32;
 
 namespace Glucofree;
@@ -58,6 +59,7 @@ sealed class TrayApp : ApplicationContext
     string? _error;
     DateTime _nextFetch = DateTime.MinValue;
     bool _busy;
+    bool _offline; // falló por falta de conexión, no porque Abbott pidiera esperar
     int _generation;
 
     public TrayApp(bool forceDemo)
@@ -81,6 +83,8 @@ sealed class TrayApp : ApplicationContext
         // Abrir Glucofree otra vez (menú Inicio) muestra la ventana de la copia que ya está en marcha.
         ThreadPool.RegisterWaitForSingleObject(ShowRequest, (_, _) => _widget.BeginInvoke(ShowMain), null, -1, false);
 
+        NetworkChange.NetworkAddressChanged += OnNetworkChanged;
+
         ResetSource();
         Refresh();
         ShowWidget();
@@ -89,6 +93,14 @@ sealed class TrayApp : ApplicationContext
         if (_source is null) _widget.BeginInvoke(Configure);
         else _ = TickAsync();
     }
+
+    /// <summary>En cuanto vuelve la red se consulta de nuevo, sin esperar.</summary>
+    void OnNetworkChanged(object? sender, EventArgs e) => _widget.BeginInvoke(() =>
+    {
+        if (!_offline || !NetworkInterface.GetIsNetworkAvailable()) return;
+        _nextFetch = DateTime.MinValue;
+        _ = TickAsync();
+    });
 
     ContextMenuStrip _menu = null!;
 
@@ -206,6 +218,7 @@ sealed class TrayApp : ApplicationContext
                 {
                     _snapshot = snap;
                     _error = null;
+                    _offline = false;
                     // Si el disco falla, la lectura actual se sigue mostrando.
                     try { _history.Add(snap.History); }
                     catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -217,6 +230,9 @@ sealed class TrayApp : ApplicationContext
                 {
                     _error = ex is LluException ? ex.Message : L.t("Sin conexión: ", "Offline: ") + ex.Message;
                     if (ex is LluException { RetryAfter: { } retry }) wait = retry;
+                    // Sin conexión se insiste antes: la red puede tardar unos segundos en responder.
+                    _offline = ex is HttpRequestException or IOException or TaskCanceledException;
+                    if (_offline) wait = TimeSpan.FromSeconds(15);
                 }
             }
             finally { _busy = false; }
@@ -356,6 +372,7 @@ sealed class TrayApp : ApplicationContext
 
     protected override void ExitThreadCore()
     {
+        NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         _timer.Stop();
         _tray.Visible = false;
         _tray.Dispose();

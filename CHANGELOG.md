@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 1.5.1 — 2026-12-14
+- If the connection drops, the app reloads by itself as soon as it comes back (phone and PC). On PC it also retries every 15 seconds while offline. / Si se pierde la señal, la app recarga sola en cuanto vuelve (teléfono y PC). En el PC además reintenta cada 15 segundos mientras no hay conexión.
+
 ## 1.5.0 — 2026-12-14
 - Same dark card style for the Windows settings window and for both Android screens. / El mismo estilo oscuro de tarjetas en la configuración de Windows y en las dos pantallas de Android.
 

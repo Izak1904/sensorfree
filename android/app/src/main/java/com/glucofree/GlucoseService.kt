@@ -20,6 +20,8 @@ import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.RingtoneManager
+import android.net.ConnectivityManager
+import android.net.Network
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -62,8 +64,24 @@ class GlucoseService : Service() {
     private lateinit var prefs: Prefs
     private var source: GlucoseSource? = null
     private var nextFetch = 0L
+    /** La última consulta falló por falta de conexión (no porque Abbott pidiera esperar). */
+    private var offline = false
     private var bubble: TextView? = null
     @Volatile private var generation = 0
+
+    /** En cuanto vuelve la señal se consulta de nuevo, sin esperar al siguiente minuto. */
+    private val network = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            if (!prefs.running) return
+            // Va por la misma cola que las consultas: si hay una fallando, se evalúa después.
+            worker.execute {
+                if (!offline) return@execute
+                nextFetch = 0
+                main.post { if (bound) poll() }
+            }
+        }
+    }
+    private var bound = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -72,6 +90,8 @@ class GlucoseService : Service() {
         prefs = Prefs(this)
         L.set(prefs.language)
         createChannels()
+        getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(network, main)
+        bound = true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -149,12 +169,15 @@ class GlucoseService : Service() {
             if (started == generation) {
                 State.snapshot = snapshot
                 State.error = null
+                offline = false
                 runCatching { State.history(this, prefs).add(snapshot.history) }
             }
         } catch (e: LluError) {
+            offline = false
             wait = e.retryMs
             if (started == generation) State.error = e.message
         } catch (e: Exception) {
+            offline = e is java.io.IOException
             if (started == generation) State.error = L.t("Sin conexión o respuesta inesperada.", "Offline or unexpected response.")
         }
         if (started == generation) nextFetch = System.currentTimeMillis() + wait
@@ -403,6 +426,8 @@ class GlucoseService : Service() {
     }
 
     override fun onDestroy() {
+        bound = false
+        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
         removeBubble()
         worker.shutdown()
         super.onDestroy()
