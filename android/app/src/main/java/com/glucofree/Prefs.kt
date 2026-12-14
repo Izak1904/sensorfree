@@ -16,6 +16,7 @@ class Prefs(context: Context) {
     var email get() = p.getString("email", "")!!; set(v) = p.edit().putString("email", v).apply()
     var language get() = p.getString("language", "auto")!!; set(v) = p.edit().putString("language", v).apply()
     var acceptedTerms get() = p.getInt("terms", 0); set(v) = p.edit().putInt("terms", v).apply()
+    var askedPermissions get() = p.getBoolean("asked", false); set(v) = p.edit().putBoolean("asked", v).apply()
     var checkUpdates get() = p.getBoolean("updates", true); set(v) = p.edit().putBoolean("updates", v).apply()
     var lastUpdateCheck get() = p.getLong("updateCheck", 0); set(v) = p.edit().putLong("updateCheck", v).apply()
     var mmol get() = p.getBoolean("mmol", false); set(v) = p.edit().putBoolean("mmol", v).apply()

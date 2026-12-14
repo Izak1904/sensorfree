@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 1.1.2 — 2026-12-14
+- Android asks for every permission the first time you open it / Android pide todos los permisos la primera vez que se abre.
+
 ## 1.1.1 — 2026-12-14
 - Android no longer installs updates itself (Google Play Protect blocked 1.1.0): it notifies you and opens the official
   download page / Android ya no instala las actualizaciones por sí mismo (Google Play Protect bloqueaba la 1.1.0):

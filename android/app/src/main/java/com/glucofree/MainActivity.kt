@@ -7,6 +7,7 @@ import android.app.AlertDialog
 import android.widget.ArrayAdapter
 import android.widget.Spinner
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -27,6 +28,7 @@ import android.widget.TextView
 import android.widget.Toast
 
 private const val MUTED = 0xFF94A0B8.toInt()
+private const val NOTIFICATIONS = 1
 
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
@@ -181,12 +183,60 @@ class MainActivity : Activity() {
         }
         setContentView(scroll)
 
-        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         if (prefs.acceptedTerms < L.TERMS_VERSION) showTerms(true)
         else {
             if (prefs.running) GlucoseService.start(this)
+            if (!prefs.askedPermissions) askFirstPermissions() else requestNotifications()
             if (prefs.checkUpdates && savedInstanceState == null) checkUpdate(false)
         }
+    }
+
+    private fun requestNotifications(): Boolean {
+        if (Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) return false
+        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), NOTIFICATIONS)
+        return true
+    }
+
+    /** La primera vez se piden todos los permisos seguidos: notificaciones, ventana flotante y batería. */
+    private fun askFirstPermissions() {
+        if (!requestNotifications()) explainPermissions()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        // Una lista vacía significa que el diálogo se interrumpió; se vuelve a pedir en la próxima apertura.
+        if (requestCode == NOTIFICATIONS && grantResults.isNotEmpty() && !prefs.askedPermissions) explainPermissions()
+    }
+
+    private fun explainPermissions() {
+        val overlay = prefs.bubble && !Settings.canDrawOverlays(this)
+        val battery = !getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        if (!overlay && !battery) {
+            prefs.askedPermissions = true
+            return
+        }
+        val reasons = listOfNotNull(
+            if (overlay) L.t(
+                "• Mostrar sobre otras apps: para la ventana flotante con tu glucosa. Busca Glucofree y actívalo.",
+                "• Display over other apps: for the floating bubble with your glucose. Find Glucofree and turn it on."
+            ) else null,
+            if (battery) L.t(
+                "• Funcionar en segundo plano: para seguir midiendo y avisando con el teléfono bloqueado.",
+                "• Run in the background: to keep reading and alerting while the phone is locked."
+            ) else null,
+        )
+        AlertDialog.Builder(this)
+            .setTitle(L.t("Permisos necesarios", "Required permissions"))
+            .setMessage(reasons.joinToString("\n\n"))
+            .setCancelable(false)
+            .setPositiveButton(L.t("Continuar", "Continue")) { _, _ ->
+                prefs.askedPermissions = true
+                requestMissing()
+            }
+            .setNegativeButton(L.t("Más tarde", "Later")) { _, _ -> prefs.askedPermissions = true }
+            .show()
     }
 
     private fun checkUpdate(manual: Boolean) {
@@ -220,6 +270,7 @@ class MainActivity : Activity() {
         if (mustAccept) {
             dialog.setPositiveButton(L.t("Acepto", "I accept")) { _, _ ->
                 prefs.acceptedTerms = L.TERMS_VERSION
+                askFirstPermissions()
                 if (prefs.running) GlucoseService.start(this)
             }
             dialog.setNegativeButton(L.t("No acepto", "I do not accept")) { _, _ -> finish() }

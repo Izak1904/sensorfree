@@ -40,8 +40,8 @@ Windows. Also notifies when the value changes by more than 15 mg/dL (adjustable)
 It starts again by itself after a reboot. On Huawei phones also set *Settings → Apps → App launch → Glucofree →
 Manage manually* and enable all three switches.
 
-Number in the status bar and on the lock screen, floating bubble, alerts with snooze. After installing, grant the two
-permissions (floating window, background activity) and remove battery restrictions for Glucofree.
+Number in the status bar and on the lock screen, floating bubble, alerts with snooze. The first time you open it, it
+asks for notifications, floating window and background activity. Also remove battery restrictions for Glucofree.
 
 **Watches and bands:** a notification is sent when the value changes by more than 15 mg/dL (adjustable).
 **Huawei Watch GT 5 Pro:** in Huawei Health go to *Devices* → your watch → *Notifications*, turn them on and enable
@@ -93,8 +93,8 @@ e inicio con Windows. Avisa también cuando el valor cambia más de 15 mg/dL (aj
 Vuelve a arrancar solo al reiniciar el teléfono. En teléfonos Huawei ve además a *Ajustes → Aplicaciones → Inicio
 de aplicaciones → Glucofree → Gestionar manualmente* y activa los tres interruptores.
 
-Número en la barra de estado y en la pantalla de bloqueo, burbuja flotante y alertas con «silenciar». Tras instalar,
-concede los dos permisos (ventana flotante y segundo plano) y quita las restricciones de batería a Glucofree.
+Número en la barra de estado y en la pantalla de bloqueo, burbuja flotante y alertas con «silenciar». La primera vez que la
+abres pide notificaciones, ventana flotante y segundo plano. Quita también las restricciones de batería a Glucofree.
 
 **Relojes y pulseras:** envía una notificación cuando el valor cambia más de 15 mg/dL (ajustable).
 **Huawei Watch GT 5 Pro:** en Huawei Health ve a *Dispositivos* → tu reloj → *Notificaciones*, actívalas y marca
