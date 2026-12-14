@@ -6,11 +6,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.widget.ArrayAdapter
 import android.widget.Spinner
-import android.content.Context
 import android.content.Intent
-import android.graphics.Canvas
-import android.graphics.DashPathEffect
-import android.graphics.Paint
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
@@ -78,7 +74,19 @@ class MainActivity : Activity() {
 
         value = add(TextView(this).apply { textSize = 72f; typeface = Typeface.DEFAULT_BOLD })
         detail = label("")
-        graph = add(GraphView(this), (200 * d).toInt())
+        graph = add(GraphView(this), (220 * d).toInt())
+        fun buttons(vararg items: Pair<String, () -> Unit>) {
+            val line = LinearLayout(this)
+            for ((title, click) in items) line.addView(
+                Button(this).apply { text = title; minWidth = 0; minimumWidth = 0; setOnClickListener { click() } },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            )
+            add(line)
+        }
+        buttons("◀" to { graph.scroll(1) }, L.t("Ahora", "Now") to { graph.toNow() }, "▶" to { graph.scroll(-1) })
+        buttons("3 h" to { graph.hours = 3 }, "6 h" to { graph.hours = 6 }, "12 h" to { graph.hours = 12 }, "24 h" to { graph.hours = 24 })
+        label(L.t("Desliza el dedo por la gráfica para ver cada lectura.", "Slide your finger on the graph to see each reading."), 12f)
+        button(L.t("Estadísticas y análisis", "Statistics and analysis")) { startActivity(Intent(this, StatsActivity::class.java)) }
         button(L.t("Silenciar alertas 30 min", "Snooze alerts 30 min")) {
             State.alerts.snoozedUntil = System.currentTimeMillis() + 30 * 60_000
             toast(L.t("Alertas silenciadas 30 min", "Alerts snoozed for 30 min"))
@@ -111,6 +119,8 @@ class MainActivity : Activity() {
         val watch = check(L.t("Enviar al reloj cuando el valor cambie", "Send to watch when the value changes"), prefs.watch)
         val delta = number(L.t("Cambio para avisar al reloj (mg/dL)", "Change that notifies the watch (mg/dL)"), prefs.watchDelta)
 
+        val updates = check(L.t("Buscar actualizaciones automáticamente", "Check for updates automatically"), prefs.checkUpdates)
+
         button(L.t("Guardar e iniciar", "Save and start")) {
             val new = Limits(
                 urgent.text.toString().toIntOrNull() ?: 0, low.text.toString().toIntOrNull() ?: 0,
@@ -135,6 +145,7 @@ class MainActivity : Activity() {
             prefs.sound = sound.isChecked
             prefs.bubble = bubble.isChecked
             prefs.demo = demo.isChecked
+            prefs.checkUpdates = updates.isChecked
             prefs.watch = watch.isChecked
             prefs.watchDelta = (delta.text.toString().toIntOrNull() ?: 15).coerceIn(5, 100)
             val languageChanged = prefs.language != languages[language.selectedItemPosition]
@@ -153,6 +164,7 @@ class MainActivity : Activity() {
         }
         button(L.t("Permitir funcionar en segundo plano", "Allow background activity")) { askBattery() }
         label(L.t("Glucofree no es una aplicación médica. La usas bajo tu propia responsabilidad y riesgo.", "Glucofree is not a medical app. You use it at your own risk and responsibility."), 12f)
+        button(L.t("Buscar actualizaciones", "Check for updates")) { checkUpdate(true) }
         button(L.t("Aviso legal", "Legal notice")) { showTerms(false) }
         label("Glucofree ${packageManager.getPackageInfo(packageName, 0).versionName}", 12f)
 
@@ -171,7 +183,43 @@ class MainActivity : Activity() {
 
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         if (prefs.acceptedTerms < L.TERMS_VERSION) showTerms(true)
-        else if (prefs.running) GlucoseService.start(this)
+        else {
+            if (prefs.running) GlucoseService.start(this)
+            if (prefs.checkUpdates && savedInstanceState == null) checkUpdate(false)
+        }
+    }
+
+    private fun checkUpdate(manual: Boolean) {
+        Thread {
+            val result = runCatching { Updater.check(this) }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                val update = result.getOrNull()
+                if (update != null) AlertDialog.Builder(this)
+                    .setTitle(L.t("Actualización disponible", "Update available"))
+                    .setMessage(L.t("Hay una versión nueva: ${update.version}. ¿Instalarla ahora?", "A new version is available: ${update.version}. Install it now?"))
+                    .setPositiveButton(L.t("Instalar", "Install")) { _, _ -> install(update) }
+                    .setNegativeButton(L.t("Ahora no", "Not now"), null)
+                    .show()
+                else if (manual) toast(
+                    if (result.isSuccess) L.t("Ya tienes la última versión.", "You have the latest version.")
+                    else L.t("No se pudo comprobar.", "Could not check.")
+                )
+            }
+        }.start()
+    }
+
+    private fun install(update: Update) {
+        if (!packageManager.canRequestPackageInstalls()) {
+            toast(L.t("Permite que Glucofree instale actualizaciones y vuelve a intentarlo.", "Allow Glucofree to install updates, then try again."))
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
+        toast(L.t("Descargando…", "Downloading…"))
+        Thread {
+            runCatching { Updater.install(applicationContext, update) }
+                .onFailure { e -> runOnUiThread { toast(L.t("No se pudo actualizar: ", "Could not update: ") + e.message) } }
+        }.start()
     }
 
     /** La primera vez hay que aceptar el aviso; si no, la app se cierra. */
@@ -211,7 +259,7 @@ class MainActivity : Activity() {
     private fun showState() {
         val snapshot = State.snapshot
         val now = System.currentTimeMillis()
-        graph.show(snapshot, prefs.limits)
+        graph.show(State.history(this, prefs), prefs.limits, prefs.mmol)
         if (snapshot == null) {
             value.text = "--"
             value.setTextColor(Level.STALE.color)
@@ -237,52 +285,5 @@ class MainActivity : Activity() {
     override fun onPause() {
         handler.removeCallbacks(refresh)
         super.onPause()
-    }
-}
-
-/** Gráfica de las últimas 12 horas. */
-class GraphView(context: Context) : View(context) {
-    private var snapshot: Snapshot? = null
-    private var limits = Limits()
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-
-    fun show(s: Snapshot?, l: Limits) {
-        snapshot = s
-        limits = l
-        invalidate()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        val data = snapshot ?: return
-        val from = System.currentTimeMillis() - 12 * 3_600_000L
-        val points = data.history.filter { it.timeMs >= from }
-        val max = maxOf(250, (points.maxOfOrNull { it.mgdl } ?: 0) + 20).toFloat()
-        val min = 40f
-        val d = resources.displayMetrics.density
-        fun x(t: Long) = (t - from) / (12 * 3_600_000f) * (width - 8 * d) + 4 * d
-        fun y(v: Int) = height - (v.toFloat().coerceIn(min, max) - min) / (max - min) * height
-
-        paint.style = Paint.Style.FILL
-        paint.color = 0x1E2EC47A
-        canvas.drawRect(0f, y(limits.high), width.toFloat(), y(limits.low), paint)
-        paint.style = Paint.Style.STROKE
-        paint.strokeWidth = d
-        paint.color = 0x5A94A0B8
-        paint.pathEffect = DashPathEffect(floatArrayOf(6 * d, 4 * d), 0f)
-        canvas.drawLine(0f, y(limits.low), width.toFloat(), y(limits.low), paint)
-        canvas.drawLine(0f, y(limits.high), width.toFloat(), y(limits.high), paint)
-        paint.pathEffect = null
-        paint.strokeWidth = 3 * d
-
-        points.forEachIndexed { i, p ->
-            paint.color = limits.level(p, p.timeMs).color
-            val previous = points.getOrNull(i - 1)
-            // No se unen puntos separados por huecos sin datos.
-            if (previous != null && p.timeMs - previous.timeMs <= 30 * 60_000)
-                canvas.drawLine(x(previous.timeMs), y(previous.mgdl), x(p.timeMs), y(p.mgdl), paint)
-            paint.style = Paint.Style.FILL
-            canvas.drawCircle(x(p.timeMs), y(p.mgdl), (if (i == points.lastIndex) 5 else 2) * d, paint)
-            paint.style = Paint.Style.STROKE
-        }
     }
 }

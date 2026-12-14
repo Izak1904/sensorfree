@@ -34,7 +34,7 @@ Run `Glucofree.exe` once: after you accept the legal notice it installs itself (
 menu entry and starts with Windows. Uninstall it from *Settings → Apps*.
 
 Coloured number in the system tray, draggable floating widget, 12-hour graph, low/high/no-data alerts, start with
-Windows. On Windows 11, drag the icon out of the `^` menu onto the taskbar.
+Windows. Also notifies when the value changes by more than 15 mg/dL (adjustable). On Windows 11, drag the icon out of the `^` menu onto the taskbar.
 
 ### Android 8.0+
 It starts again by itself after a reboot. On Huawei phones also set *Settings → Apps → App launch → Glucofree →
@@ -47,8 +47,15 @@ permissions (floating window, background activity) and remove battery restrictio
 **Huawei Watch GT 5 Pro:** in Huawei Health go to *Devices* → your watch → *Notifications*, turn them on and enable
 Glucofree. The watch may stay silent while you are using the phone.
 
+### History, statistics and updates
+Move back through the graph (PC: mouse wheel; phone: buttons and finger). Statistics include time in range, GMI,
+variability, risk indexes, hourly pattern, daily table and CSV export. The cloud only returns about 12 hours, so history
+builds up from the moment you install (kept 90 days, only on your device). The app checks GitHub once a day for a new
+version and installs it only if you agree.
+
 ### Privacy
-No servers of our own, no telemetry: the apps only talk to `*.libreview.io`. The password is stored encrypted.
+No servers of our own, no telemetry: the apps only talk to `*.libreview.io` and, to look for updates (you can turn it
+off), to GitHub. The password is stored encrypted. The reading history is a plain file on your own device.
 
 ---
 
@@ -80,7 +87,7 @@ Abre `Glucofree.exe` una vez: al aceptar el aviso legal se instala solo (sin per
 al menú Inicio y arranca con Windows. Se desinstala desde *Configuración → Aplicaciones*.
 
 Número con color en la bandeja, widget flotante que se arrastra, gráfica de 12 horas, alertas de baja/alta/sin datos
-e inicio con Windows. En Windows 11 arrastra el icono desde la flecha `^` hasta la barra de tareas.
+e inicio con Windows. Avisa también cuando el valor cambia más de 15 mg/dL (ajustable). En Windows 11 arrastra el icono desde la flecha `^` hasta la barra de tareas.
 
 ### Android 8.0+
 Vuelve a arrancar solo al reiniciar el teléfono. En teléfonos Huawei ve además a *Ajustes → Aplicaciones → Inicio
@@ -93,8 +100,15 @@ concede los dos permisos (ventana flotante y segundo plano) y quita las restricc
 **Huawei Watch GT 5 Pro:** en Huawei Health ve a *Dispositivos* → tu reloj → *Notificaciones*, actívalas y marca
 Glucofree. El reloj puede no avisar mientras estás usando el teléfono.
 
+### Historial, estadísticas y actualizaciones
+Retrocede en la gráfica (PC: rueda del ratón; teléfono: botones y dedo). Las estadísticas incluyen tiempo en rango, GMI,
+variabilidad, índices de riesgo, patrón por hora, resumen diario y exportación a CSV. La nube solo entrega unas 12 horas,
+así que el historial se acumula desde que instalas (90 días, solo en tu equipo). La app consulta GitHub una vez al día
+por si hay versión nueva y la instala solo si aceptas.
+
 ### Privacidad
-Sin servidores propios ni telemetría: las apps solo hablan con `*.libreview.io`. La contraseña se guarda cifrada.
+Sin servidores propios ni telemetría: las apps solo hablan con `*.libreview.io` y, para buscar actualizaciones (se puede
+desactivar), con GitHub. La contraseña se guarda cifrada. El historial de lecturas es un archivo en tu propio equipo.
 
 ---
 

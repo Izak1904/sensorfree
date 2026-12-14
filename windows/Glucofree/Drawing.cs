@@ -4,6 +4,29 @@ using System.Runtime.InteropServices;
 
 namespace Glucofree;
 
+/// <summary>Qué tramo de la gráfica se ve y dónde está el cursor.</summary>
+public sealed class GraphWindow
+{
+    public static readonly int[] Spans = [3, 6, 12, 24];
+    public int Hours = 12;
+    public TimeSpan Back = TimeSpan.Zero;
+    public DateTime? CursorUtc;
+
+    public void Scroll(int steps)
+    {
+        Back += TimeSpan.FromHours(steps * Hours / 4.0);
+        var limit = TimeSpan.FromDays(HistoryStore.KeepDays);
+        Back = Back < TimeSpan.Zero ? TimeSpan.Zero : Back > limit ? limit : Back;
+        CursorUtc = null;
+    }
+
+    public void Zoom(int steps)
+    {
+        Hours = Spans[Math.Clamp(Array.IndexOf(Spans, Hours) + steps, 0, Spans.Length - 1)];
+        CursorUtc = null;
+    }
+}
+
 /// <summary>Todo lo que se dibuja: icono de la bandeja, widget y panel.</summary>
 public static class Draw
 {
@@ -109,7 +132,9 @@ public static class Draw
 
     public static readonly Size PanelSize = new(360, 300);
 
-    public static void Panel(Graphics g, float scale, Settings s, Snapshot? snap, string? error, DateTime now)
+    public static readonly RectangleF GraphArea = new(20, 112, 320, 148);
+
+    public static void Panel(Graphics g, float scale, Settings s, Snapshot? snap, IReadOnlyList<Reading> history, GraphWindow view, string? error, DateTime now)
     {
         Setup(g, scale);
         g.Clear(Background);
@@ -146,16 +171,18 @@ public static class Draw
         Text(g, age == 0 ? L.t("ahora mismo", "just now") : L.t($"hace {age} min", $"{age} min ago"), 13, FontStyle.Regular, Muted, 240, 44);
         if (error is not null) Text(g, L.t("⚠ sin conexión", "⚠ offline"), 12, FontStyle.Regular, ColorOf(Level.High), 240, 64);
 
-        Graph(g, new RectangleF(20, 112, 320, 160), s, snap, now);
-        Text(g, L.t("Últimas 12 h · no sustituye a la app oficial", "Last 12 h · not a medical device"), 10, FontStyle.Regular, Muted, 20, 280);
+        Graph(g, GraphArea, s, history, view, now);
+        Text(g, L.t($"{view.Hours} h · rueda: moverse · Ctrl+rueda: zoom", $"{view.Hours} h · wheel: move · Ctrl+wheel: zoom"), 10, FontStyle.Regular, Muted, 20, 272);
+        Text(g, L.t("No es una app médica · clic derecho: volver a ahora", "Not a medical app · right click: back to now"), 10, FontStyle.Regular, Muted, 20, 285);
     }
 
-    static void Graph(Graphics g, RectangleF area, Settings s, Snapshot snap, DateTime now)
+    static void Graph(Graphics g, RectangleF area, Settings s, IReadOnlyList<Reading> history, GraphWindow view, DateTime now)
     {
-        var from = now.AddHours(-12);
-        var points = snap.History.Where(p => p.TimeUtc >= from).ToList();
+        var to = now - view.Back;
+        var from = to.AddHours(-view.Hours);
+        var points = history.Where(p => p.TimeUtc >= from && p.TimeUtc <= to).ToList();
         float max = Math.Max(250, points.Count == 0 ? 0 : points.Max(p => p.Mgdl) + 20), min = 40;
-        float X(DateTime t) => area.X + (float)((t - from).TotalHours / 12) * area.Width;
+        float X(DateTime t) => area.X + (float)((t - from).TotalHours / view.Hours) * area.Width;
         float Y(float v) => area.Bottom - (Math.Clamp(v, min, max) - min) / (max - min) * area.Height;
 
         using (var band = new SolidBrush(Color.FromArgb(30, ColorOf(Level.InRange))))
@@ -167,6 +194,10 @@ public static class Draw
         }
         Text(g, s.Format(s.High), 10, FontStyle.Regular, Muted, area.X, Y(s.High) - 13);
         Text(g, s.Format(s.Low), 10, FontStyle.Regular, Muted, area.X, Y(s.Low) + 1);
+        Text(g, When(from, now), 9, FontStyle.Regular, Muted, area.X, area.Bottom - 1);
+        bool live = view.Back == TimeSpan.Zero;
+        Text(g, live ? L.t("ahora", "now") : When(to, now), 9, FontStyle.Regular, Muted, area.Right - (live ? 26 : 56), area.Bottom - 1);
+        if (points.Count == 0) Text(g, L.t("Sin datos en este tramo", "No data in this period"), 12, FontStyle.Regular, Muted, area.X + 90, area.Y + 60);
 
         for (int i = 0; i < points.Count; i++)
         {
@@ -175,12 +206,31 @@ public static class Draw
             // No se unen puntos separados por huecos sin datos.
             if (i > 0 && p.TimeUtc - points[i - 1].TimeUtc <= TimeSpan.FromMinutes(30))
             {
-                using var pen = new Pen(c, 2.5f);
+                using var pen = new Pen(c, 2f);
                 g.DrawLine(pen, X(points[i - 1].TimeUtc), Y(points[i - 1].Mgdl), X(p.TimeUtc), Y(p.Mgdl));
             }
-            using var dot = new SolidBrush(c);
-            float size = i == points.Count - 1 ? 8 : 3;
-            g.FillEllipse(dot, X(p.TimeUtc) - size / 2, Y(p.Mgdl) - size / 2, size, size);
+            if (i == points.Count - 1 || points.Count < 60)
+            {
+                using var dot = new SolidBrush(c);
+                float size = i == points.Count - 1 ? 8 : 3;
+                g.FillEllipse(dot, X(p.TimeUtc) - size / 2, Y(p.Mgdl) - size / 2, size, size);
+            }
         }
+
+        if (view.CursorUtc is not { } cursor || points.Count == 0) return;
+        var near = points.MinBy(p => Math.Abs((p.TimeUtc - cursor).Ticks))!;
+        float cx = X(near.TimeUtc), cy = Y(near.Mgdl);
+        using (var line = new Pen(Color.White, 1)) g.DrawLine(line, cx, area.Y, cx, area.Bottom);
+        using (var dot = new SolidBrush(ColorOf(s.LevelOf(near, near.TimeUtc)))) g.FillEllipse(dot, cx - 5, cy - 5, 10, 10);
+        var box = new RectangleF(Math.Clamp(cx - 70, area.X, area.Right - 140), area.Y - 18, 140, 18);
+        using (var back = new SolidBrush(Color.FromArgb(240, 40, 50, 74)))
+        using (var path = Rounded(box, 5)) g.FillPath(back, path);
+        Text(g, $"{s.Format(near.Mgdl)} {near.Arrow} · {When(near.TimeUtc, now)}", 11, FontStyle.Bold, Color.White, box.X + 7, box.Y + 2);
+    }
+
+    static string When(DateTime utc, DateTime now)
+    {
+        var local = utc.ToLocalTime();
+        return local.Date == now.ToLocalTime().Date ? local.ToString("HH:mm") : local.ToString("d/M HH:mm");
     }
 }

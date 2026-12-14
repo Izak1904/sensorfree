@@ -71,7 +71,7 @@ static class Installer
 
     public static void Uninstall()
     {
-        if (MessageBox.Show(L.t("¿Desinstalar Glucofree y borrar su configuración?", "Uninstall Glucofree and delete its settings?"),
+        if (MessageBox.Show(L.t("¿Desinstalar Glucofree y borrar su configuración e historial?", "Uninstall Glucofree and delete its settings and history?"),
                 "Glucofree", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
 
         StopRunning();

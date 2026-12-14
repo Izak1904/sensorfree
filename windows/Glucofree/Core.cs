@@ -33,7 +33,7 @@ public sealed record Reading(int Mgdl, DateTime TimeUtc, int Trend = 0)
     public int AgeMinutes(DateTime nowUtc) => (int)Math.Max(0, (nowUtc - TimeUtc).TotalMinutes);
 }
 
-public sealed record Snapshot(Reading Current, IReadOnlyList<Reading> History, string Patient);
+public sealed record Snapshot(Reading Current, IReadOnlyList<Reading> History, string Patient, DateTime? SensorStartUtc = null);
 
 public enum Level { Stale, UrgentLow, Low, InRange, High }
 
@@ -55,6 +55,9 @@ public sealed class Settings
     public int WidgetX { get; set; } = int.MinValue;
     public int WidgetY { get; set; } = int.MinValue;
     public bool Demo { get; set; }
+    public bool CheckUpdates { get; set; } = true;
+    public bool ChangeAlerts { get; set; } = true;
+    public int ChangeDelta { get; set; } = 15;
     public string ApiVersion { get; set; } = "4.17.0";
 
     public static string Folder => Path.Combine(
@@ -108,6 +111,7 @@ public sealed class AlertPolicy
     DateTime _snoozedUntil = DateTime.MinValue;
 
     public void Snooze(DateTime nowUtc, TimeSpan span) => _snoozedUntil = nowUtc + span;
+    public bool IsSnoozed(DateTime nowUtc) => nowUtc < _snoozedUntil;
 
     public bool ShouldAlert(Level level, Settings s, DateTime nowUtc)
     {
@@ -119,6 +123,21 @@ public sealed class AlertPolicy
         _last = level;
         if (due) _lastAlert = nowUtc;
         return due;
+    }
+}
+
+/// <summary>Avisa cuando el valor cambia más de delta mg/dL desde el último aviso, hacia arriba o abajo.</summary>
+public sealed class ChangeNotifier
+{
+    int? _sent;
+
+    /// <summary>Devuelve el cambio (0 la primera vez) o null si no toca avisar.</summary>
+    public int? Change(int mgdl, int delta)
+    {
+        if (_sent is { } previous && Math.Abs(mgdl - previous) <= delta) return null;
+        int change = _sent is { } last ? mgdl - last : 0;
+        _sent = mgdl;
+        return change;
     }
 }
 
@@ -141,6 +160,8 @@ public sealed class LibreLinkUpClient(string email, string password, string apiV
     string _host = "https://api.libreview.io";
     string? _token, _accountId;
     DateTime _expires;
+    DateTime _nextLogbook;
+    List<Reading> _logbook = [];
 
     async Task<JsonElement> SendAsync(HttpMethod method, string path, object? body, CancellationToken ct)
     {
@@ -209,7 +230,39 @@ public sealed class LibreLinkUpClient(string email, string password, string apiV
 
         var id = list[0].GetProperty("patientId").GetString()!;
         var data = (await SendAsync(HttpMethod.Get, $"/llu/connections/{Uri.EscapeDataString(id)}/graph", null, ct)).GetProperty("data");
-        return ParseGraph(data);
+        var snapshot = ParseGraph(data);
+        await RefreshLogbookAsync(id, ct);
+        return _logbook.Count == 0 ? snapshot : snapshot with { History = [.. snapshot.History.Concat(_logbook).OrderBy(r => r.TimeUtc)] };
+    }
+
+    /// <summary>El registro trae escaneos y alarmas de días anteriores. Es un extra: si falla, se ignora.</summary>
+    async Task RefreshLogbookAsync(string id, CancellationToken ct)
+    {
+        if (DateTime.UtcNow < _nextLogbook) return;
+        _nextLogbook = DateTime.UtcNow.AddHours(1);
+        try
+        {
+            var data = (await SendAsync(HttpMethod.Get, $"/llu/connections/{Uri.EscapeDataString(id)}/logbook", null, ct)).GetProperty("data");
+            if (data.ValueKind != JsonValueKind.Array) return;
+            var list = new List<Reading>();
+            foreach (var item in data.EnumerateArray())
+                if (ParseReading(item) is { } r) list.Add(r);
+            _logbook = list;
+        }
+        catch (Exception e) when (e is LluException or JsonException or KeyNotFoundException or InvalidOperationException or FormatException) { }
+    }
+
+    static DateTime? SensorStart(JsonElement data, JsonElement connection)
+    {
+        static DateTime? From(JsonElement owner) =>
+            owner.ValueKind == JsonValueKind.Object && owner.TryGetProperty("sensor", out var s) && s.ValueKind == JsonValueKind.Object
+            && s.TryGetProperty("a", out var a) && a.ValueKind == JsonValueKind.Number && a.TryGetInt64(out var t) && t > 0
+                ? DateTimeOffset.FromUnixTimeSeconds(t).UtcDateTime : null;
+        if (From(connection) is { } start) return start;
+        if (data.TryGetProperty("activeSensors", out var list) && list.ValueKind == JsonValueKind.Array)
+            foreach (var item in list.EnumerateArray())
+                if (From(item) is { } other) return other;
+        return null;
     }
 
     public static Snapshot ParseGraph(JsonElement data)
@@ -227,7 +280,7 @@ public sealed class LibreLinkUpClient(string email, string password, string apiV
         history.Sort((a, b) => a.TimeUtc.CompareTo(b.TimeUtc));
 
         string name = con.TryGetProperty("firstName", out var f) ? f.GetString() ?? "" : "";
-        return new Snapshot(current, history, name);
+        return new Snapshot(current, history, name, SensorStart(data, con));
     }
 
     static Reading? ParseReading(JsonElement e)
@@ -244,17 +297,21 @@ public sealed class LibreLinkUpClient(string email, string password, string apiV
 /// <summary>Datos inventados para probar la app sin cuenta.</summary>
 public sealed class DemoSource : IGlucoseSource
 {
-    static int Value(DateTime t) => (int)(125 + 65 * Math.Sin(t.Ticks / (double)TimeSpan.TicksPerHour * 2.1));
+    static int Value(DateTime t)
+    {
+        double h = t.Ticks / (double)TimeSpan.TicksPerHour;
+        return (int)(132 + 52 * Math.Sin(h * 2.1) + 18 * Math.Sin(h * 0.27) + 12 * Math.Sin(h * 0.031));
+    }
 
     public Task<Snapshot> FetchAsync(CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
-        var history = Enumerable.Range(0, 49).Select(i => now.AddMinutes(-15 * (48 - i)))
+        var history = Enumerable.Range(0, 2881).Select(i => now.AddMinutes(-15 * (2880 - i)))
             .Select(t => new Reading(Value(t), t)).ToList();
         int diff = Value(now) - Value(now.AddMinutes(-15));
         int trend = diff > 20 ? 5 : diff > 8 ? 4 : diff < -20 ? 1 : diff < -8 ? 2 : 3;
         var current = new Reading(Value(now), now, trend);
         history[^1] = current;
-        return Task.FromResult(new Snapshot(current, history, "Demo"));
+        return Task.FromResult(new Snapshot(current, history, "Demo", now.AddDays(-5)));
     }
 }

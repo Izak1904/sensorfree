@@ -40,6 +40,19 @@ object State {
     @Volatile var error: String? = null
     val alerts = AlertPolicy()
     val watch = ChangeNotifier()
+    private var store: HistoryStore? = null
+    private var storeKey: String? = null
+
+    /** El historial de la cuenta actual; en modo demostración solo vive en memoria. */
+    @Synchronized
+    fun history(context: Context, prefs: Prefs): HistoryStore {
+        val key = if (prefs.demo || prefs.email.isEmpty()) "" else
+            java.security.MessageDigest.getInstance("SHA-256").digest(prefs.email.lowercase().toByteArray())
+                .take(6).joinToString("") { "%02x".format(it) }
+        store?.let { if (storeKey == key) return it }
+        val file = if (key.isEmpty()) null else java.io.File(context.filesDir, "history-$key.csv")
+        return HistoryStore(file).also { store = it; storeKey = key }
+    }
 }
 
 /** Consulta cada minuto y mantiene la notificación, la burbuja y las alertas. */
@@ -83,7 +96,28 @@ class GlucoseService : Service() {
         }
         schedule()
         poll()
+        checkUpdate()
         return START_STICKY
+    }
+
+    /** Una vez al día avisa si hay versión nueva; instalar siempre lo decide la persona. */
+    private fun checkUpdate() {
+        val now = System.currentTimeMillis()
+        if (!prefs.checkUpdates || now - prefs.lastUpdateCheck < HistoryStore.DAY_MS) return
+        prefs.lastUpdateCheck = now
+        Thread {
+            val update = runCatching { Updater.check(this) }.getOrNull() ?: return@Thread
+            val open = PendingIntent.getActivity(this, 3, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            getSystemService(NotificationManager::class.java).notify(
+                ID_UPDATE, Notification.Builder(this, "status")
+                    .setSmallIcon(R.drawable.ic_launcher)
+                    .setContentTitle(L.t("Actualización disponible", "Update available"))
+                    .setContentText(L.t("Toca para instalar la versión ${update.version}", "Tap to install version ${update.version}"))
+                    .setContentIntent(open)
+                    .setAutoCancel(true)
+                    .build()
+            )
+        }.start()
     }
 
     private fun poll() {
@@ -109,7 +143,11 @@ class GlucoseService : Service() {
         var wait = 60_000L
         try {
             val snapshot = src.fetch()
-            if (started == generation) { State.snapshot = snapshot; State.error = null }
+            if (started == generation) {
+                State.snapshot = snapshot
+                State.error = null
+                runCatching { State.history(this, prefs).add(snapshot.history) }
+            }
         } catch (e: LluError) {
             wait = e.retryMs
             if (started == generation) State.error = e.message
@@ -374,6 +412,7 @@ class GlucoseService : Service() {
         private const val ID_STATUS = 1
         private const val ID_ALERT = 2
         private const val ID_WATCH = 3
+        private const val ID_UPDATE = 4
 
         fun start(context: Context, action: String? = null) {
             context.startForegroundService(Intent(context, GlucoseService::class.java).setAction(action))

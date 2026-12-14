@@ -50,6 +50,12 @@ sealed class TrayApp : ApplicationContext
     readonly AlertPolicy _alerts = new();
 
     IGlucoseSource? _source;
+    HistoryStore _history = new(null);
+    readonly GraphWindow _view = new();
+    StatsForm? _statsForm;
+    ChangeNotifier _changes = new();
+    DateTime _nextUpdateCheck = DateTime.UtcNow.AddSeconds(30);
+    bool _updating;
     Snapshot? _snapshot;
     string? _error;
     DateTime _nextFetch = DateTime.MinValue;
@@ -62,7 +68,13 @@ sealed class TrayApp : ApplicationContext
         if (forceDemo) _settings.Demo = true;
         L.Set(_settings.Language);
         _ = _panel.Handle; // crea los controles en el hilo de la interfaz
-        _panel.Render = (g, sc) => Draw.Panel(g, sc, _settings, _snapshot, _error, DateTime.UtcNow);
+        _panel.Render = (g, sc) =>
+        {
+            var now = DateTime.UtcNow;
+            var to = now - _view.Back;
+            Draw.Panel(g, sc, _settings, _snapshot, _history.Between(to.AddHours(-_view.Hours), to), _view, _error, now);
+        };
+        SetupGraphMouse();
         _panel.Deactivate += (_, _) => { _panel.Hide(); _panelClosed = DateTime.UtcNow; };
         _widget.Render = (g, sc) => Draw.Widget(g, sc, _settings, _snapshot, DateTime.UtcNow);
         SetupWidgetMouse();
@@ -95,6 +107,7 @@ sealed class TrayApp : ApplicationContext
         menu.Items.Clear();
         menu.Items.Add(new ToolStripMenuItem("Glucofree " + L.Version) { Enabled = false });
         menu.Items.Add(L.t("Ver gráfica", "Show graph"), null, (_, _) => ShowPanel());
+        menu.Items.Add(L.t("Estadísticas…", "Statistics…"), null, (_, _) => ShowStats());
         menu.Items.Add(L.t("Actualizar ahora", "Refresh now"), null, (_, _) => { _nextFetch = DateTime.MinValue; _ = TickAsync(); });
         menu.Items.Add(L.t("Silenciar alertas 30 min", "Snooze alerts 30 min"), null, (_, _) => _alerts.Snooze(DateTime.UtcNow, TimeSpan.FromMinutes(30)));
         var widgetItem = new ToolStripMenuItem(L.t("Widget flotante", "Floating widget")) { Checked = _settings.Widget, CheckOnClick = true };
@@ -104,6 +117,7 @@ sealed class TrayApp : ApplicationContext
         startItem.Click += (_, _) => StartsWithWindows = startItem.Checked;
         menu.Items.Add(startItem);
         menu.Items.Add(L.t("Configuración…", "Settings…"), null, (_, _) => Configure());
+        menu.Items.Add(L.t("Buscar actualizaciones", "Check for updates"), null, (_, _) => _ = CheckUpdateAsync(true));
         menu.Items.Add(L.t("Aviso legal", "Legal notice"), null, (_, _) => MessageBox.Show(L.Legal, "Glucofree"));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.t("Salir", "Exit"), null, (_, _) => ExitThread());
@@ -133,12 +147,39 @@ sealed class TrayApp : ApplicationContext
                 ? new LibreLinkUpClient(_settings.Email, password, _settings.ApiVersion)
                 : null;
         _snapshot = null;
+        _changes = new();
+        _history = _settings.Demo || _settings.Email.Length == 0 ? new HistoryStore(null) : new HistoryStore(HistoryStore.FileFor(_settings.Email));
         _error = _source is null ? L.t("Abre Configuración y escribe tu cuenta de LibreLinkUp.", "Open Settings and enter your LibreLinkUp account.") : null;
         _nextFetch = DateTime.MinValue;
     }
 
+    async Task CheckUpdateAsync(bool manual)
+    {
+        if (_updating) return;
+        _updating = true;
+        _nextUpdateCheck = DateTime.UtcNow.AddHours(24);
+        try
+        {
+            var update = await Updater.CheckAsync();
+            if (update is null)
+            {
+                if (manual) MessageBox.Show(L.t($"Ya tienes la última versión ({L.Version}).", $"You have the latest version ({L.Version})."), "Glucofree");
+            }
+            else if (MessageBox.Show(L.t($"Hay una versión nueva: {update.Version}. ¿Instalarla ahora?", $"A new version is available: {update.Version}. Install it now?"),
+                         "Glucofree", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                await Updater.InstallAsync(update);
+        }
+        catch (Exception e)
+        {
+            // Sin conexión no es un error que merezca interrumpir, salvo que lo hayas pedido.
+            if (manual) MessageBox.Show(L.t("No se pudo actualizar: ", "Could not update: ") + e.Message, "Glucofree");
+        }
+        finally { _updating = false; }
+    }
+
     async Task TickAsync()
     {
+        if (_settings.CheckUpdates && DateTime.UtcNow >= _nextUpdateCheck) _ = CheckUpdateAsync(false);
         if (_source is not null && !_busy && DateTime.UtcNow >= _nextFetch)
         {
             _busy = true;
@@ -147,7 +188,14 @@ sealed class TrayApp : ApplicationContext
             try
             {
                 var snap = await _source.FetchAsync();
-                if (generation == _generation) { _snapshot = snap; _error = null; }
+                if (generation == _generation)
+                {
+                    _snapshot = snap;
+                    _error = null;
+                    // Si el disco falla, la lectura actual se sigue mostrando.
+                    try { _history.Add(snap.History); }
+                    catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                }
             }
             catch (Exception ex)
             {
@@ -180,7 +228,17 @@ sealed class TrayApp : ApplicationContext
         _widget.Invalidate();
         _panel.Invalidate();
 
-        if (r is not null && _alerts.ShouldAlert(level, _settings, now)) Alert(level, value, r, now);
+        if (r is null) return;
+        bool alerted = _alerts.ShouldAlert(level, _settings, now);
+        if (alerted) Alert(level, value, r, now);
+        // Nunca se avisa de un cambio con un dato viejo. La primera lectura solo fija la referencia.
+        if (level == Level.Stale || _changes.Change(r.Mgdl, _settings.ChangeDelta) is not { } change) return;
+        // Un aviso de baja o alta tiene prioridad: Windows solo muestra una notificación a la vez.
+        if (change == 0 || alerted || !_settings.ChangeAlerts || _alerts.IsSnoozed(now)) return;
+        var difference = (change > 0 ? "+" : "-") + _settings.Format(Math.Abs(change));
+        _tray.ShowBalloonTip(8000, $"{value} {_settings.Unit} {r.Arrow}",
+            L.t($"Cambió {difference} desde el último aviso.", $"Changed {difference} since the last notice."), ToolTipIcon.Info);
+        if (_settings.Sound) SystemSounds.Asterisk.Play();
     }
 
     void Alert(Level level, string value, Reading r, DateTime now)
@@ -201,12 +259,52 @@ sealed class TrayApp : ApplicationContext
 
     void ShowPanel()
     {
+        _view.Back = TimeSpan.Zero;
+        _view.CursorUtc = null;
         _panel.ApplySize();
         var area = Screen.FromPoint(Cursor.Position).WorkingArea;
         _panel.Location = new Point(area.Right - _panel.Width - 8, area.Bottom - _panel.Height - 8);
         _panel.Show();
         _panel.Activate();
     }
+
+    void SetupGraphMouse()
+    {
+        _panel.MouseMove += (_, e) =>
+        {
+            float x = e.X * 96f / _panel.DeviceDpi, y = e.Y * 96f / _panel.DeviceDpi;
+            var a = Draw.GraphArea;
+            _view.CursorUtc = a.Contains(x, y)
+                ? (DateTime.UtcNow - _view.Back).AddHours(-_view.Hours * (1 - (x - a.X) / a.Width)) : null;
+            _panel.Invalidate();
+        };
+        _panel.MouseWheel += (_, e) =>
+        {
+            int step = Math.Sign(e.Delta);
+            if (Control.ModifierKeys.HasFlag(Keys.Control)) _view.Zoom(-step);
+            else _view.Scroll(step);
+            _panel.Invalidate();
+        };
+        _panel.MouseClick += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Right) return;
+            _view.Back = TimeSpan.Zero;
+            _panel.Invalidate();
+        };
+    }
+
+    void ShowStats()
+    {
+        if (_statsForm is { IsDisposed: false }) { _statsForm.Activate(); return; }
+        _statsForm = new StatsForm(_settings, () => _history, SensorText);
+        _statsForm.Show();
+        _statsForm.Activate();
+    }
+
+    string SensorText() => _snapshot?.SensorStartUtc is { } start
+        ? L.t($"Sensor activo desde {start.ToLocalTime():d/M HH:mm} (día {(int)(DateTime.UtcNow - start).TotalDays + 1})",
+              $"Sensor active since {start.ToLocalTime():M/d HH:mm} (day {(int)(DateTime.UtcNow - start).TotalDays + 1})")
+        : "";
 
     void ShowWidget()
     {

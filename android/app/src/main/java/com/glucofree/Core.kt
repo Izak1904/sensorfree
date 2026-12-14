@@ -34,7 +34,7 @@ data class Reading(val mgdl: Int, val timeMs: Long, val trend: Int = 0) {
     fun ageMinutes(now: Long) = ((now - timeMs) / 60_000).coerceAtLeast(0).toInt()
 }
 
-data class Snapshot(val current: Reading, val history: List<Reading>)
+data class Snapshot(val current: Reading, val history: List<Reading>, val sensorStartMs: Long? = null)
 
 enum class Level(val color: Int, private val es: String, private val en: String) {
     STALE(0xFF788296.toInt(), "Sin datos recientes", "No recent data"),
@@ -102,6 +102,8 @@ class LibreLinkUp(private val email: String, private val password: String, priva
     private var token: String? = null
     private var accountId = ""
     private var expires = 0L
+    private var nextLogbook = 0L
+    private var logbook = listOf<Reading>()
 
     private fun send(path: String, body: JSONObject? = null): JSONObject {
         val c = URL(host + path).openConnection() as HttpURLConnection
@@ -166,7 +168,19 @@ class LibreLinkUp(private val email: String, private val password: String, priva
             throw LluError(L.t("Nadie comparte datos con esta cuenta. Invítala desde LibreLink.", "Nobody is sharing data with this account. Invite it from LibreLink."), 300_000)
         val id = list.getJSONObject(0).getString("patientId")
         if (!id.matches(Regex("[A-Za-z0-9-]+"))) throw LluError(L.t("Identificador de paciente inválido.", "Invalid patient identifier."))
-        return parseGraph(send("/llu/connections/$id/graph").getJSONObject("data"))
+        val snapshot = parseGraph(send("/llu/connections/$id/graph").getJSONObject("data"))
+        refreshLogbook(id)
+        return if (logbook.isEmpty()) snapshot else snapshot.copy(history = (snapshot.history + logbook).sortedBy { it.timeMs })
+    }
+
+    /** El registro trae escaneos y alarmas de días anteriores. Es un extra: si falla, se ignora. */
+    private fun refreshLogbook(id: String) {
+        if (System.currentTimeMillis() < nextLogbook) return
+        nextLogbook = System.currentTimeMillis() + 3_600_000
+        runCatching {
+            val data = send("/llu/connections/$id/logbook").optJSONArray("data") ?: return
+            logbook = (0 until data.length()).mapNotNull { parseReading(data.getJSONObject(it)) }
+        }
     }
 
     companion object {
@@ -179,7 +193,14 @@ class LibreLinkUp(private val email: String, private val password: String, priva
                 for (i in 0 until graph.length()) parseReading(graph.getJSONObject(i))?.let(history::add)
             }
             history.sortBy { it.timeMs }
-            return Snapshot(current, history)
+            return Snapshot(current, history, sensorStart(data))
+        }
+
+        private fun sensorStart(data: JSONObject): Long? {
+            fun from(owner: JSONObject?) = owner?.optJSONObject("sensor")?.optLong("a")?.takeIf { it > 0 }?.times(1000)
+            val active = data.optJSONArray("activeSensors")
+            return from(data.optJSONObject("connection"))
+                ?: (0 until (active?.length() ?: 0)).firstNotNullOfOrNull { from(active!!.optJSONObject(it)) }
         }
 
         private fun parseReading(o: JSONObject): Reading? {
@@ -195,14 +216,17 @@ class LibreLinkUp(private val email: String, private val password: String, priva
 
 /** Datos inventados para probar la app sin cuenta. */
 class DemoSource : GlucoseSource {
-    private fun value(t: Long) = (125 + 65 * sin(t / 3_600_000.0 * 2.1)).toInt()
+    private fun value(t: Long): Int {
+        val h = t / 3_600_000.0
+        return (132 + 52 * sin(h * 2.1) + 18 * sin(h * 0.27) + 12 * sin(h * 0.031)).toInt()
+    }
 
     override fun fetch(): Snapshot {
         val now = System.currentTimeMillis()
-        val history = (48 downTo 1).map { now - it * 900_000L }.map { Reading(value(it), it) }
+        val history = (2880 downTo 1).map { now - it * 900_000L }.map { Reading(value(it), it) }
         val diff = value(now) - value(now - 900_000)
         val trend = if (diff > 20) 5 else if (diff > 8) 4 else if (diff < -20) 1 else if (diff < -8) 2 else 3
         val current = Reading(value(now), now, trend)
-        return Snapshot(current, history + current)
+        return Snapshot(current, history + current, now - 5 * 86_400_000L)
     }
 }

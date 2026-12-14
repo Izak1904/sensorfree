@@ -41,6 +41,43 @@ Check("contraseña cifrada y recuperable", s.GetPassword() == "secreta" && !s.Pr
 s.Mmol = true;
 Check("mmol/L", s.Format(180) == "10.0");
 
+var file = Path.Combine(Path.GetTempPath(), "glucofree-test.csv");
+File.Delete(file);
+var baseTime = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddHours(-5).ToUnixTimeSeconds() / 900 * 900).UtcDateTime;
+// Cuatro tramos en rango, dos bajos seguidos, uno muy alto.
+int[] sample = [100, 100, 100, 100, 60, 60, 300];
+var readings = sample.Select((v, i) => new Reading(v, baseTime.AddMinutes(15 * i))).ToList();
+var store = new HistoryStore(file);
+store.Add(readings);
+store.Add(readings);
+var reloaded = new HistoryStore(file).Between(DateTime.MinValue, DateTime.MaxValue);
+Check("el historial persiste sin duplicados", reloaded.Count == 7 && File.ReadAllLines(file).Length == 7);
+var st = Stats.Compute(reloaded, 1)!;
+Check("promedio y extremos", Math.Abs(st.Mean - 820 / 7.0) < 0.01 && st.Min == 60 && st.Max == 300);
+Check("tiempo en rango", Math.Abs(st.InRange - 4 / 7.0) < 0.001 && Math.Abs(st.Low - 2 / 7.0) < 0.001 && Math.Abs(st.VeryHigh - 1 / 7.0) < 0.001);
+Check("episodios", st.Lows is { Count: 1, LongestMinutes: 30 } && st.Highs is { Count: 1, LongestMinutes: 15 });
+Check("sin datos no hay estadísticas", Stats.Compute([], 7) is null);
+File.Delete(file);
+
+var risk = Analysis.Risk([112.5]);
+Check("riesgo nulo en 112.5 mg/dL", risk.Lbgi < 0.01 && risk.Hbgi < 0.01);
+Check("GRI", Math.Abs(Analysis.Gri(0.01, 0.02, 0.05, 0.10) - 23.8) < 0.001);
+var analysis = Analysis.Compute(readings, [], 1, new Settings())!;
+Check("análisis con observaciones", analysis.Metrics.Count >= 9 && analysis.Insights.Count >= 4);
+
+string Release(string tag, string url, string digest) =>
+    $$"""{"draft":false,"tag_name":"{{tag}}","assets":[{"name":"Glucofree.exe","browser_download_url":"{{url}}","digest":"{{digest}}"}]}""";
+const string good = "https://github.com/Izak1904/glucofree/releases/download/x/Glucofree.exe";
+var list = "[" + string.Join(",", Release("v1.0.2-beta", good, "sha256:aa"), Release("v1.2.0", good, "sha256:bb"),
+    Release("v9.0.0", "https://evil.example/Glucofree.exe", "sha256:cc"), Release("v8.0.0", good, "")) + "]";
+var update = Updater.Pick(list, "Glucofree.exe", new Version(1, 1, 0));
+Check("elige la versión nueva y segura", update is { Sha256: "bb" } && update.Version == new Version(1, 2, 0));
+Check("sin novedades no ofrece nada", Updater.Pick(list, "Glucofree.exe", new Version(1, 2, 0)) is null);
+
+var changes = new ChangeNotifier();
+Check("avisa por cambios hacia arriba y abajo", changes.Change(100, 15) == 0 && changes.Change(115, 15) is null
+    && changes.Change(116, 15) == 16 && changes.Change(132, 15) == 16 && changes.Change(125, 15) is null && changes.Change(115, 15) == -17);
+
 return failures;
 
 sealed class FakeServer : HttpMessageHandler

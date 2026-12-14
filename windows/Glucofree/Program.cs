@@ -15,7 +15,19 @@ if (args is ["--render", var folder])
         using (var g = Graphics.FromImage(bmp)) draw(g);
         bmp.Save(Path.Combine(folder, name), ImageFormat.Png);
     }
-    Save("panel.png", Draw.PanelSize, g => Draw.Panel(g, 2, s, snap, null, DateTime.UtcNow));
+    var view = new GraphWindow { CursorUtc = DateTime.UtcNow.AddHours(-4) };
+    Save("panel.png", Draw.PanelSize, g => Draw.Panel(g, 2, s, snap, snap.History, view, null, DateTime.UtcNow));
+    var history = new HistoryStore(null);
+    history.Add(snap.History);
+    var week = history.Between(DateTime.UtcNow.AddDays(-7), DateTime.UtcNow);
+    var stats = Stats.Compute(week, 7);
+    var analysis = Analysis.Compute(week, history.Between(DateTime.UtcNow.AddDays(-14), DateTime.UtcNow.AddDays(-7)), 7, s);
+    Save("stats.png", new Size(StatsPainter.Width, StatsPainter.Height(stats, analysis)), g =>
+    {
+        g.Clear(Draw.Background);
+        g.ScaleTransform(2, 2);
+        StatsPainter.Paint(g, s, stats, analysis, "Sensor: demo", 14);
+    });
     Save("widget.png", Draw.WidgetSize, g => Draw.Widget(g, 2, s, snap, DateTime.UtcNow));
     Save("tray.png", new Size(110, 30), g =>
     {
@@ -27,6 +39,15 @@ if (args is ["--render", var folder])
             g.DrawImage(icon, 8 + i * 42, 14, 32, 32);
         }
     });
+    // La ventana real, para comprobar que se abre y se pinta.
+    using var form = new StatsForm(s, () => history, () => "Sensor: demo");
+    form.Show();
+    Application.DoEvents();
+    using (var shot = new Bitmap(form.Width, form.Height))
+    {
+        form.DrawToBitmap(shot, new Rectangle(Point.Empty, form.Size));
+        shot.Save(Path.Combine(folder, "statsform.png"), ImageFormat.Png);
+    }
     return;
 }
 

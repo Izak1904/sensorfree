@@ -48,10 +48,14 @@ sealed class SettingsForm : Form
         var high = Number(L.t("Alta (mg/dL)", "High (mg/dL)"), s.High, 120, 400);
         var stale = Number(L.t("Sin datos tras (min)", "No data after (min)"), s.StaleMinutes, 5, 60);
         var repeat = Number(L.t("Repetir alerta cada (min)", "Repeat alert every (min)"), s.RepeatMinutes, 5, 120);
+        var delta = Number(L.t("Avisar si cambia más de (mg/dL)", "Notify if it changes more than (mg/dL)"), s.ChangeDelta, 5, 100);
+        var changes = Check(L.t("Avisar cuando el valor cambie", "Notify when the value changes"), s.ChangeAlerts);
         var alerts = Check(L.t("Mostrar alertas", "Show alerts"), s.Alerts);
         var sound = Check(L.t("Alertas con sonido", "Alert sounds"), s.Sound);
         var widget = Check(L.t("Widget flotante siempre visible", "Always-on-top floating widget"), s.Widget);
         var demo = Check(L.t("Modo demostración (datos inventados)", "Demo mode (made-up data)"), s.Demo);
+
+        var updates = Check(L.t("Buscar actualizaciones automáticamente", "Check for updates automatically"), s.CheckUpdates);
 
         var language = Row("Idioma / Language", new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList });
         language.Items.AddRange(["Auto", "Español", "English"]);
@@ -76,6 +80,8 @@ sealed class SettingsForm : Form
                 return;
             }
             s.Language = language.SelectedIndex switch { 1 => "es", 2 => "en", _ => "auto" };
+            s.CheckUpdates = updates.Checked;
+            (s.ChangeAlerts, s.ChangeDelta) = (changes.Checked, (int)delta.Value);
             s.Email = email.Text.Trim();
             if (password.Text.Length > 0) s.SetPassword(password.Text);
             s.Mmol = unit.SelectedIndex == 1;

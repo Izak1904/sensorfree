@@ -33,6 +33,38 @@ class CoreTest {
         assertEquals(-20, notifier.change(96, 15))
     }
 
+    @Test fun historyAndStats() {
+        val file = java.io.File.createTempFile("glucofree", ".csv").apply { delete() }
+        val now = System.currentTimeMillis()
+        val base = (now - 5 * 3_600_000) / 900_000 * 900_000
+        // Cuatro tramos en rango, dos bajos seguidos, uno muy alto.
+        val readings = listOf(100, 100, 100, 100, 60, 60, 300).mapIndexed { i, v -> Reading(v, base + i * 900_000L) }
+        val store = HistoryStore(file)
+        store.add(readings)
+        store.add(readings)
+        val saved = HistoryStore(file).between(0, Long.MAX_VALUE)
+        assertEquals(7, saved.size)
+        val stats = Stats.compute(saved, 1)!!
+        assertEquals(820 / 7.0, stats.mean, 0.01)
+        assertEquals(4 / 7.0, stats.inRange, 0.001)
+        assertEquals(Episodes(1, 30, 30), stats.lows)
+        assertTrue(Analysis.compute(saved, emptyList(), 1, false)!!.metrics.size >= 9)
+        assertEquals(23.8, Analysis.gri(0.01, 0.02, 0.05, 0.10), 0.001)
+        file.delete()
+    }
+
+    @Test fun updaterOnlyAcceptsNewerOfficialFiles() {
+        val good = "https://github.com/Izak1904/glucofree/releases/download/x/Glucofree.apk"
+        fun release(tag: String, url: String, digest: String) =
+            """{"tag_name":"$tag","assets":[{"name":"Glucofree.apk","browser_download_url":"$url","digest":"$digest"}]}"""
+        val list = "[" + listOf(
+            release("v1.0.2-beta", good, "sha256:aa"), release("v1.2.0", good, "sha256:bb"),
+            release("v9.0.0", "https://evil.example/Glucofree.apk", "sha256:cc"), release("v8.0.0", good, "")
+        ).joinToString(",") + "]"
+        assertEquals("bb", Updater.pick(list, "1.1.0")!!.sha256)
+        assertEquals(null, Updater.pick(list, "1.2.0"))
+    }
+
     @Test fun alertPolicy() {
         val policy = AlertPolicy()
         val now = 1_000_000_000L

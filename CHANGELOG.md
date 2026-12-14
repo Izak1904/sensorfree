@@ -2,6 +2,12 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 1.1.0 — 2026-12-14
+- Move back through the graph and read any point / Retrocede en la gráfica y consulta cualquier punto.
+- Local 90-day history, statistics, advanced analysis and CSV export / Historial local de 90 días, estadísticas, análisis avanzado y exportación a CSV.
+- Checks for updates and asks before installing / Busca actualizaciones y pide permiso antes de instalar.
+- Windows also notifies when the value changes / Windows también avisa cuando el valor cambia.
+
 ## 1.0.2 — 2026-12-14
 - The version number is shown inside both apps / El número de versión se ve dentro de las dos apps.
 - Updating on Windows keeps your "Start with Windows" choice / Actualizar en Windows respeta tu elección de «Iniciar con Windows».
