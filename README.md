@@ -29,10 +29,16 @@ The sensor sends data to the LibreLink app, which uploads it to Abbott's cloud. 
 3. Type that email and password into Glucofree.
 
 ### Windows
+Run `Glucofree.exe` once: after you accept the legal notice it installs itself (no admin rights), adds a Start
+menu entry and starts with Windows. Uninstall it from *Settings → Apps*.
+
 Coloured number in the system tray, draggable floating widget, 12-hour graph, low/high/no-data alerts, start with
 Windows. On Windows 11, drag the icon out of the `^` menu onto the taskbar.
 
 ### Android 8.0+
+It starts again by itself after a reboot. On Huawei phones also set *Settings → Apps → App launch → Glucofree →
+Manage manually* and enable all three switches.
+
 Number in the status bar and on the lock screen, floating bubble, alerts with snooze. After installing, grant the two
 permissions (floating window, background activity) and remove battery restrictions for Glucofree.
 
@@ -68,10 +74,16 @@ El sensor envía los datos a la app LibreLink, que los sube a la nube de Abbott.
 3. Escribe ese correo y contraseña en Glucofree.
 
 ### Windows
+Abre `Glucofree.exe` una vez: al aceptar el aviso legal se instala solo (sin permisos de administrador), se añade
+al menú Inicio y arranca con Windows. Se desinstala desde *Configuración → Aplicaciones*.
+
 Número con color en la bandeja, widget flotante que se arrastra, gráfica de 12 horas, alertas de baja/alta/sin datos
 e inicio con Windows. En Windows 11 arrastra el icono desde la flecha `^` hasta la barra de tareas.
 
 ### Android 8.0+
+Vuelve a arrancar solo al reiniciar el teléfono. En teléfonos Huawei ve además a *Ajustes → Aplicaciones → Inicio
+de aplicaciones → Glucofree → Gestionar manualmente* y activa los tres interruptores.
+
 Número en la barra de estado y en la pantalla de bloqueo, burbuja flotante y alertas con «silenciar». Tras instalar,
 concede los dos permisos (ventana flotante y segundo plano) y quita las restricciones de batería a Glucofree.
 

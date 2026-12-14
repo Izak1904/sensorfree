@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var value: TextView
     private lateinit var detail: TextView
     private lateinit var graph: GraphView
+    // Permisos que aún faltan por pedir, uno cada vez que se vuelve a la pantalla.
+    private val pending = ArrayDeque<() -> Unit>()
 
     private val refresh = object : Runnable {
         override fun run() {
@@ -141,7 +143,7 @@ class MainActivity : Activity() {
             prefs.running = true
             GlucoseService.start(this, GlucoseService.ACTION_RELOAD)
             toast(L.t("Guardado", "Saved"))
-            if (languageChanged) recreate()
+            if (languageChanged) recreate() else requestMissing()
         }
         button(L.t("Detener", "Stop")) { GlucoseService.start(this, GlucoseService.ACTION_STOP) }
 
@@ -187,6 +189,16 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
+    private fun requestMissing() {
+        pending.clear()
+        if (prefs.bubble && !Settings.canDrawOverlays(this)) pending.add {
+            toast(L.t("Activa Glucofree para ver la ventana flotante", "Enable Glucofree to show the floating bubble"))
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+        if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) pending.add { askBattery() }
+        pending.removeFirstOrNull()?.invoke()
+    }
+
     @SuppressLint("BatteryLife")
     private fun askBattery() {
         if (getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) toast(L.t("Ya está permitido", "Already allowed"))
@@ -218,6 +230,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         handler.post(refresh)
+        pending.removeFirstOrNull()?.let { handler.postDelayed({ it() }, 500) }
     }
 
     override fun onPause() {

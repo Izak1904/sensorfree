@@ -30,6 +30,16 @@ if (args is ["--render", var folder])
     return;
 }
 
+if (args.Contains("--uninstall"))
+{
+    L.Set(Settings.Load().Language);
+    Installer.Uninstall();
+    return;
+}
+
+// Al abrir un instalador más nuevo, se cierra la copia anterior para actualizarla.
+if (Installer.ShouldInstall && !args.Contains("--demo")) Installer.StopRunning();
+
 using var mutex = new Mutex(true, "Glucofree.SingleInstance", out bool first);
 if (!first) return;
 
@@ -43,4 +53,20 @@ if (settings.AcceptedTerms < L.TermsVersion)
     settings.AcceptedTerms = L.TermsVersion;
     settings.Save();
 }
+if (Installer.ShouldInstall && !args.Contains("--demo"))
+{
+    try
+    {
+        Installer.Install();
+        mutex.ReleaseMutex();
+        System.Diagnostics.Process.Start(Installer.Target);
+        return;
+    }
+    catch (Exception e)
+    {
+        // Si no se puede instalar, la app sigue funcionando desde donde está.
+        MessageBox.Show(L.t("No se pudo instalar: ", "Could not install: ") + e.Message, "Glucofree");
+    }
+}
+
 Application.Run(new TrayApp(args.Contains("--demo")));

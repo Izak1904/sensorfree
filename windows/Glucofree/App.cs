@@ -42,8 +42,6 @@ sealed class Canvas : Form
 
 sealed class TrayApp : ApplicationContext
 {
-    const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-
     readonly Settings _settings = Settings.Load();
     readonly NotifyIcon _tray = new() { Visible = true, Text = "Glucofree" };
     readonly Canvas _panel = new(Draw.PanelSize);
@@ -114,12 +112,12 @@ sealed class TrayApp : ApplicationContext
     {
         get
         {
-            using var key = Registry.CurrentUser.OpenSubKey(RunKey);
+            using var key = Registry.CurrentUser.OpenSubKey(Installer.RunKey);
             return key?.GetValue("Glucofree") is not null;
         }
         set
         {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+            using var key = Registry.CurrentUser.CreateSubKey(Installer.RunKey);
             if (value) key.SetValue("Glucofree", $"\"{Environment.ProcessPath}\"");
             else key.DeleteValue("Glucofree", false);
         }
