@@ -186,47 +186,72 @@ static class StatsPainter
     }
 }
 
-sealed class StatsForm : Form
+/// <summary>La ventana principal: lectura y gráfica arriba, estadísticas y análisis debajo.</summary>
+sealed class MainForm : Form
 {
     static readonly int[] Periods = [1, 7, 14, 30, 90];
     readonly Settings _settings;
     readonly Func<HistoryStore> _history;
+    readonly Func<(Snapshot? Snapshot, string? Error)> _state;
     readonly Func<string> _sensor;
+    readonly GraphWindow _view = new();
     readonly ComboBox _period = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 140 };
     readonly Panel _scroll = new() { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Draw.Background };
+    readonly Surface _live = new() { Dock = DockStyle.Top, BackColor = Draw.Background };
     readonly Surface _surface = new();
     Stats? _stats;
     Analysis? _analysis;
     int? _hover;
+    (HistoryStore?, DateTime?) _shown;
 
-    sealed class Surface : Control { public Surface() => DoubleBuffered = true; }
+    sealed class Surface : Control
+    {
+        public Surface()
+        {
+            DoubleBuffered = true;
+            SetStyle(ControlStyles.Selectable, true); // para recibir la rueda del ratón
+        }
+    }
 
     float Factor => DeviceDpi / 96f;
     int Days => Periods[_period.SelectedIndex];
 
-    public StatsForm(Settings settings, Func<HistoryStore> history, Func<string> sensor)
+    public MainForm(Settings settings, Func<HistoryStore> history, Func<(Snapshot?, string?)> state, Func<string> sensor, Action configure)
     {
-        (_settings, _history, _sensor) = (settings, history, sensor);
-        Text = L.t("Glucofree - Estadísticas", "Glucofree - Statistics");
+        (_settings, _history, _state, _sensor) = (settings, history, state, sensor);
+        Text = "Glucofree";
         Font = new Font("Segoe UI", 9.5f);
+        Icon = Draw.TrayIcon("G", Level.InRange, 32);
         StartPosition = FormStartPosition.CenterScreen;
-        ClientSize = new Size((StatsPainter.Width + 24) * DeviceDpi / 96,
-            Math.Min(760 * DeviceDpi / 96, Screen.PrimaryScreen!.WorkingArea.Height - 80));
+        var screen = Screen.FromPoint(Cursor.Position).WorkingArea;
+        ClientSize = new Size((StatsPainter.Width + 24) * DeviceDpi / 96, Math.Min(960 * DeviceDpi / 96, screen.Height - 60));
 
         _period.Items.AddRange([L.t("Últimas 24 h", "Last 24 h"), L.t("7 días", "7 days"), L.t("14 días", "14 days"),
             L.t("30 días", "30 days"), L.t("90 días", "90 days")]);
         _period.SelectedIndex = 1;
         _period.SelectedIndexChanged += (_, _) => Reload();
-        var refresh = new Button { Text = L.t("Actualizar", "Refresh"), AutoSize = true };
-        refresh.Click += (_, _) => Reload();
         var export = new Button { Text = L.t("Exportar CSV…", "Export CSV…"), AutoSize = true };
         export.Click += (_, _) => Export();
+        var setup = new Button { Text = L.t("Configuración…", "Settings…"), AutoSize = true };
+        // Al guardar, la ventana puede cerrarse y abrirse de nuevo: se llama fuera del clic.
+        setup.Click += (_, _) => BeginInvoke(configure);
         var bar = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
-        bar.Controls.AddRange([_period, refresh, export]);
+        bar.Controls.AddRange([_period, export, setup]);
 
         _scroll.Controls.Add(_surface);
         Controls.Add(_scroll);
         Controls.Add(bar);
+        Controls.Add(_live);
+
+        _live.Height = (int)(Draw.PanelSize.Height * Factor);
+        _live.Paint += (_, e) =>
+        {
+            var now = DateTime.UtcNow;
+            var to = now - _view.Back;
+            var (snapshot, error) = _state();
+            Draw.Panel(e.Graphics, Factor, _settings, snapshot, _history().Between(to.AddHours(-_view.Hours), to), _view, error, now);
+        };
+        SetupGraphMouse();
 
         _surface.Paint += (_, e) =>
         {
@@ -244,13 +269,48 @@ sealed class StatsForm : Form
         Load += (_, _) => Reload();
     }
 
-    void Reload()
+    void SetupGraphMouse()
+    {
+        _live.MouseEnter += (_, _) => _live.Focus();
+        _live.MouseLeave += (_, _) => { _view.CursorUtc = null; _live.Invalidate(); };
+        _live.MouseMove += (_, e) =>
+        {
+            float x = e.X / Factor, y = e.Y / Factor;
+            var a = Draw.GraphArea;
+            _view.CursorUtc = a.Contains(x, y)
+                ? (DateTime.UtcNow - _view.Back).AddHours(-_view.Hours * (1 - (x - a.X) / a.Width)) : null;
+            _live.Invalidate();
+        };
+        _live.MouseWheel += (_, e) =>
+        {
+            int step = Math.Sign(e.Delta);
+            if (ModifierKeys.HasFlag(Keys.Control)) _view.Zoom(-step);
+            else _view.Scroll(step);
+            _live.Invalidate();
+        };
+        _live.MouseClick += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Right) return;
+            _view.Back = TimeSpan.Zero;
+            _live.Invalidate();
+        };
+    }
+
+    /// <summary>Repinta la lectura y recalcula las estadísticas solo cuando llega una nueva.</summary>
+    public void UpdateData()
+    {
+        _live.Invalidate();
+        if (IsHandleCreated && _shown != (_history(), _state().Snapshot?.Current.TimeUtc)) Reload(keepPosition: true);
+    }
+
+    void Reload(bool keepPosition = false)
     {
         var now = DateTime.UtcNow;
+        _shown = (_history(), _state().Snapshot?.Current.TimeUtc);
         var current = _history().Between(now.AddDays(-Days), now);
         _stats = Stats.Compute(current, Days);
         _analysis = Analysis.Compute(current, _history().Between(now.AddDays(-2 * Days), now.AddDays(-Days)), Days, _settings);
-        _scroll.AutoScrollPosition = Point.Empty;
+        if (!keepPosition) _scroll.AutoScrollPosition = Point.Empty;
         _surface.Size = new Size((int)(StatsPainter.Width * Factor), (int)(StatsPainter.Height(_stats, _analysis) * Factor));
         _surface.Invalidate();
     }

@@ -1,47 +1,42 @@
 package com.glucofree
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
-import android.widget.ArrayAdapter
-import android.widget.Spinner
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
-import android.provider.Settings
-import android.text.InputType
+import android.view.Gravity
 import android.view.View
-import android.view.WindowInsets
 import android.widget.Button
-import android.widget.CheckBox
-import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.ScrollView
+import android.widget.PopupMenu
 import android.widget.TextView
 import android.widget.Toast
 
-private const val MUTED = 0xFF94A0B8.toInt()
 private const val NOTIFICATIONS = 1
+private const val EXPORT = 2
+const val EXTRA_UPDATE = "update"
 
+/** Lectura actual, gráfica y estadísticas. La configuración está en el menú. */
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
     private lateinit var prefs: Prefs
+    private lateinit var permissions: Permissions
     private lateinit var value: TextView
     private lateinit var detail: TextView
     private lateinit var graph: GraphView
-    // Permisos que aún faltan por pedir, uno cada vez que se vuelve a la pantalla.
-    private val pending = ArrayDeque<() -> Unit>()
+    private lateinit var stats: StatsSection
+    private var language = ""
 
     private val refresh = object : Runnable {
         override fun run() {
             showState()
+            stats.refresh()
             handler.postDelayed(this, 2000)
         }
     }
@@ -49,13 +44,12 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         prefs = Prefs(this)
-        L.set(prefs.language)
+        language = prefs.language
+        L.set(language)
+        permissions = Permissions(this, prefs)
+        stats = StatsSection(this, prefs)
         val d = resources.displayMetrics.density
-        val pad = (20 * d).toInt()
-        val column = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(pad, pad, pad, pad)
-        }
+        val column = column()
 
         fun <T : View> add(view: T, height: Int = LinearLayout.LayoutParams.WRAP_CONTENT): T {
             column.addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height))
@@ -66,13 +60,12 @@ class MainActivity : Activity() {
             textSize = size
             setTextColor(MUTED)
         })
-        fun field(title: String, initial: String, type: Int): EditText {
-            label(title, 12f)
-            return add(EditText(this).apply { inputType = type; setText(initial); setSingleLine() })
-        }
-        fun number(title: String, initial: Int) = field(title, initial.toString(), InputType.TYPE_CLASS_NUMBER)
-        fun check(title: String, on: Boolean) = add(CheckBox(this).apply { text = title; isChecked = on })
         fun button(title: String, click: () -> Unit) = add(Button(this).apply { text = title; setOnClickListener { click() } })
+
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(TextView(this).apply { text = "Glucofree"; textSize = 20f; setTextColor(MUTED) }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(Button(this).apply { text = L.t("☰ Menú", "☰ Menu"); setOnClickListener { showMenu(it) } })
+        add(top)
 
         value = add(TextView(this).apply { textSize = 72f; typeface = Typeface.DEFAULT_BOLD })
         detail = label("")
@@ -88,100 +81,12 @@ class MainActivity : Activity() {
         buttons("◀" to { graph.scroll(1) }, L.t("Ahora", "Now") to { graph.toNow() }, "▶" to { graph.scroll(-1) })
         buttons("3 h" to { graph.hours = 3 }, "6 h" to { graph.hours = 6 }, "12 h" to { graph.hours = 12 }, "24 h" to { graph.hours = 24 })
         label(L.t("Desliza el dedo por la gráfica para ver cada lectura.", "Slide your finger on the graph to see each reading."), 12f)
-        button(L.t("Estadísticas y análisis", "Statistics and analysis")) { startActivity(Intent(this, StatsActivity::class.java)) }
-        button(L.t("Silenciar alertas 30 min", "Snooze alerts 30 min")) {
-            State.alerts.snoozedUntil = System.currentTimeMillis() + 30 * 60_000
-            toast(L.t("Alertas silenciadas 30 min", "Alerts snoozed for 30 min"))
-        }
 
-        label(L.t("\nCuenta LibreLinkUp", "\nLibreLinkUp account"), 18f)
-        val email = field(L.t("Correo", "Email"), prefs.email, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
-        val password = field(L.t("Contraseña", "Password"), "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        if (prefs.hasPassword) password.hint = L.t("(guardada)", "(saved)")
-
-        label(L.t("\nAjustes (umbrales en mg/dL)", "\nSettings (thresholds in mg/dL)"), 18f)
-        val limits = prefs.limits
-        val urgent = number(L.t("Muy baja", "Very low"), limits.urgentLow)
-        val low = number(L.t("Baja", "Low"), limits.low)
-        val high = number(L.t("Alta", "High"), limits.high)
-        val stale = number(L.t("Sin datos tras (min)", "No data after (min)"), limits.staleMinutes)
-        val repeat = number(L.t("Repetir alerta cada (min)", "Repeat alert every (min)"), prefs.repeatMinutes)
-        label(L.t("Idioma", "Language"), 12f)
-        val languages = listOf("auto", "es", "en")
-        val language = add(Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Auto", "Español", "English"))
-            setSelection(languages.indexOf(prefs.language).coerceAtLeast(0))
-        })
-        val mmol = check(L.t("Mostrar en mmol/L", "Show in mmol/L"), prefs.mmol)
-        val alerts = check(L.t("Alertas", "Alerts"), prefs.alerts)
-        val sound = check(L.t("Alertas con sonido", "Alert sounds"), prefs.sound)
-        val bubble = check(L.t("Ventana flotante", "Floating bubble"), prefs.bubble)
-        val demo = check(L.t("Modo demostración (datos inventados)", "Demo mode (made-up data)"), prefs.demo)
-
-        val watch = check(L.t("Enviar al reloj cuando el valor cambie", "Send to watch when the value changes"), prefs.watch)
-        val delta = number(L.t("Cambio para avisar al reloj (mg/dL)", "Change that notifies the watch (mg/dL)"), prefs.watchDelta)
-
-        val updates = check(L.t("Buscar actualizaciones automáticamente", "Check for updates automatically"), prefs.checkUpdates)
-
-        button(L.t("Guardar e iniciar", "Save and start")) {
-            val new = Limits(
-                urgent.text.toString().toIntOrNull() ?: 0, low.text.toString().toIntOrNull() ?: 0,
-                high.text.toString().toIntOrNull() ?: 0, stale.text.toString().toIntOrNull() ?: 0
-            )
-            if (new.urgentLow !in 40..80 || new.low !in 60..120 || new.high !in 120..400 ||
-                new.urgentLow >= new.low || new.low >= new.high || new.staleMinutes !in 5..60
-            ) {
-                toast(L.t("Revisa los umbrales: muy baja 40-80, baja 60-120, alta 120-400, sin datos 5-60.", "Check thresholds: very low 40-80, low 60-120, high 120-400, no data 5-60."))
-                return@button
-            }
-            prefs.limits = new
-            prefs.repeatMinutes = (repeat.text.toString().toIntOrNull() ?: 15).coerceIn(5, 120)
-            prefs.email = email.text.toString().trim()
-            if (password.text.isNotEmpty()) {
-                prefs.password = password.text.toString()
-                password.setText("")
-                password.hint = L.t("(guardada)", "(saved)")
-            }
-            prefs.mmol = mmol.isChecked
-            prefs.alerts = alerts.isChecked
-            prefs.sound = sound.isChecked
-            prefs.bubble = bubble.isChecked
-            prefs.demo = demo.isChecked
-            prefs.checkUpdates = updates.isChecked
-            prefs.watch = watch.isChecked
-            prefs.watchDelta = (delta.text.toString().toIntOrNull() ?: 15).coerceIn(5, 100)
-            val languageChanged = prefs.language != languages[language.selectedItemPosition]
-            prefs.language = languages[language.selectedItemPosition]
-            L.set(prefs.language)
-            prefs.running = true
-            GlucoseService.start(this, GlucoseService.ACTION_RELOAD)
-            toast(L.t("Guardado", "Saved"))
-            if (languageChanged) recreate() else requestMissing()
-        }
-        button(L.t("Detener", "Stop")) { GlucoseService.start(this, GlucoseService.ACTION_STOP) }
-
-        label(L.t("\nPermisos necesarios", "\nRequired permissions"), 18f)
-        button(L.t("Permitir ventana flotante", "Allow floating bubble")) {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-        }
-        button(L.t("Permitir funcionar en segundo plano", "Allow background activity")) { askBattery() }
+        label(L.t("\nEstadísticas y análisis", "\nStatistics and analysis"), 20f)
+        stats.addTo(column)
+        button(L.t("Exportar CSV", "Export CSV")) { export() }
         label(L.t("Glucofree no es una aplicación médica. La usas bajo tu propia responsabilidad y riesgo.", "Glucofree is not a medical app. You use it at your own risk and responsibility."), 12f)
-        button(L.t("Buscar actualizaciones", "Check for updates")) { checkUpdate(true) }
-        button(L.t("Aviso legal", "Legal notice")) { showTerms(false) }
-        label("Glucofree ${packageManager.getPackageInfo(packageName, 0).versionName}", 12f)
-
-        val scroll = ScrollView(this).apply {
-            setBackgroundColor(0xFF111622.toInt())
-            addView(column)
-        }
-        scroll.setOnApplyWindowInsetsListener { v, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            }
-            insets
-        }
-        setContentView(scroll)
+        show(column)
 
         if (prefs.acceptedTerms < L.TERMS_VERSION) showTerms(true)
         else {
@@ -189,6 +94,39 @@ class MainActivity : Activity() {
             if (!prefs.askedPermissions) askFirstPermissions() else requestNotifications()
             if (prefs.checkUpdates && savedInstanceState == null) checkUpdate(false)
         }
+    }
+
+    private fun showMenu(anchor: View) {
+        val menu = PopupMenu(this, anchor)
+        fun item(title: String, action: () -> Unit) {
+            menu.menu.add(title).setOnMenuItemClickListener { action(); true }
+        }
+        item(L.t("Configuración", "Settings")) { startActivity(Intent(this, SettingsActivity::class.java)) }
+        item(L.t("Silenciar alertas 30 min", "Snooze alerts 30 min")) {
+            State.alerts.snoozedUntil = System.currentTimeMillis() + 30 * 60_000
+            toast(L.t("Alertas silenciadas 30 min", "Alerts snoozed for 30 min"))
+        }
+        item(L.t("Exportar CSV", "Export CSV")) { export() }
+        item(L.t("Buscar actualizaciones", "Check for updates")) { checkUpdate(true) }
+        item(L.t("Aviso legal", "Legal notice")) { showTerms(false) }
+        menu.menu.add("Glucofree ${packageManager.getPackageInfo(packageName, 0).versionName}").isEnabled = false
+        menu.show()
+    }
+
+    private fun export() {
+        startActivityForResult(
+            Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv")
+                .putExtra(Intent.EXTRA_TITLE, "glucofree.csv"), EXPORT
+        )
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        val uri = data?.data ?: return
+        if (requestCode != EXPORT || resultCode != RESULT_OK) return
+        val csv = State.history(this, prefs).csv(System.currentTimeMillis() - stats.days * HistoryStore.DAY_MS)
+        val ok = runCatching { contentResolver.openOutputStream(uri)!!.use { it.write(csv.toByteArray()) } }.isSuccess
+        toast(if (ok) L.t("Exportado", "Exported") else L.t("No se pudo exportar", "Could not export"))
     }
 
     private fun requestNotifications(): Boolean {
@@ -211,8 +149,8 @@ class MainActivity : Activity() {
     }
 
     private fun explainPermissions() {
-        val overlay = prefs.bubble && !Settings.canDrawOverlays(this)
-        val battery = !getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        val overlay = permissions.needsOverlay
+        val battery = permissions.needsBattery
         if (!overlay && !battery) {
             prefs.askedPermissions = true
             return
@@ -233,7 +171,7 @@ class MainActivity : Activity() {
             .setCancelable(false)
             .setPositiveButton(L.t("Continuar", "Continue")) { _, _ ->
                 prefs.askedPermissions = true
-                requestMissing()
+                permissions.requestMissing()
             }
             .setNegativeButton(L.t("Más tarde", "Later")) { _, _ -> prefs.askedPermissions = true }
             .show()
@@ -247,10 +185,8 @@ class MainActivity : Activity() {
                 val update = result.getOrNull()
                 if (update != null) AlertDialog.Builder(this)
                     .setTitle(L.t("Actualización disponible", "Update available"))
-                    .setMessage(L.t("Hay una versión nueva: ${update.version}. Se abrirá la página oficial para descargarla.", "A new version is available: ${update.version}. The official page will open so you can download it."))
-                    .setPositiveButton(L.t("Descargar", "Download")) { _, _ ->
-                        runCatching { Updater.open(this, update) }
-                    }
+                    .setMessage(L.t("Hay una versión nueva: ${update.version}.", "A new version is available: ${update.version}."))
+                    .setPositiveButton(L.t("Descargar", "Download")) { _, _ -> download(update) }
                     .setNegativeButton(L.t("Ahora no", "Not now"), null)
                     .show()
                 else if (manual) toast(
@@ -259,6 +195,49 @@ class MainActivity : Activity() {
                 )
             }
         }.start()
+    }
+
+    private fun download(update: Update) {
+        if (!Updater.canDownload) {
+            runCatching { Updater.openInBrowser(this, update) }
+            return
+        }
+        val progress = AlertDialog.Builder(this)
+            .setTitle(L.t("Descargando ${update.version}", "Downloading ${update.version}"))
+            .setMessage("0 %")
+            .setCancelable(false)
+            .show()
+        Thread {
+            var last = 0
+            val result = runCatching {
+                Updater.download(this, update) { percent ->
+                    if (percent != last) {
+                        last = percent
+                        runOnUiThread { progress.setMessage("$percent %") }
+                    }
+                }
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                progress.dismiss()
+                if (result.isSuccess) AlertDialog.Builder(this)
+                    .setTitle(L.t("Descarga lista", "Download complete"))
+                    .setMessage(L.t(
+                        "Toca «Abrir Descargas» y luego el archivo ${update.fileName} para instalarlo. Android puede pedirte permitir la instalación desde Archivos.",
+                        "Tap “Open Downloads”, then the file ${update.fileName} to install it. Android may ask you to allow installing from Files."
+                    ))
+                    .setPositiveButton(L.t("Abrir Descargas", "Open Downloads")) { _, _ -> runCatching { Updater.openDownloads(this) } }
+                    .setNegativeButton(L.t("Luego", "Later"), null)
+                    .show()
+                else toast(L.t("No se pudo descargar: ", "Could not download: ") + result.exceptionOrNull()?.message)
+            }
+        }.start()
+    }
+
+    // Al tocar el aviso de actualización con la app ya abierta.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.getBooleanExtra(EXTRA_UPDATE, false)) checkUpdate(false)
     }
 
     /** La primera vez hay que aceptar el aviso; si no, la app se cierra. */
@@ -278,22 +257,6 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    private fun requestMissing() {
-        pending.clear()
-        if (prefs.bubble && !Settings.canDrawOverlays(this)) pending.add {
-            toast(L.t("Activa Glucofree para ver la ventana flotante", "Enable Glucofree to show the floating bubble"))
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-        }
-        if (!getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) pending.add { askBattery() }
-        pending.removeFirstOrNull()?.invoke()
-    }
-
-    @SuppressLint("BatteryLife")
-    private fun askBattery() {
-        if (getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)) toast(L.t("Ya está permitido", "Already allowed"))
-        else startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-    }
-
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_LONG).show()
 
     private fun showState() {
@@ -303,7 +266,7 @@ class MainActivity : Activity() {
         if (snapshot == null) {
             value.text = "--"
             value.setTextColor(Level.STALE.color)
-            detail.text = State.error ?: if (prefs.running) L.t("Conectando…", "Connecting…") else L.t("Configura tu cuenta y pulsa «Guardar e iniciar».", "Set up your account and tap “Save and start”.")
+            detail.text = State.error ?: if (prefs.running) L.t("Conectando…", "Connecting…") else L.t("Abre ☰ Menú → Configuración y escribe tu cuenta.", "Open ☰ Menu → Settings and enter your account.")
             return
         }
         val r = snapshot.current
@@ -318,8 +281,14 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Al volver de la configuración puede haber cambiado el idioma, las unidades o la cuenta.
+        if (prefs.language != language) {
+            recreate()
+            return
+        }
+        stats.refresh(true)
         handler.post(refresh)
-        pending.removeFirstOrNull()?.let { handler.postDelayed({ it() }, 500) }
+        permissions.onResume()
     }
 
     override fun onPause() {

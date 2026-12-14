@@ -1,87 +1,47 @@
 package com.glucofree
 
 import android.app.Activity
-import android.content.Intent
 import android.graphics.Typeface
-import android.os.Build
-import android.os.Bundle
 import android.view.View
-import android.view.WindowInsets
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
-import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 
-class StatsActivity : Activity() {
-    private lateinit var prefs: Prefs
-    private lateinit var content: LinearLayout
-    private var days = 7
-    private val d get() = resources.displayMetrics.density
+/** Estadísticas y análisis, dibujados debajo de la gráfica en la pantalla principal. */
+class StatsSection(private val activity: Activity, private val prefs: Prefs) {
+    var days = 7
+        private set
+    private var shown: Long? = null
+    private val d get() = activity.resources.displayMetrics.density
+    private val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        prefs = Prefs(this)
-        L.set(prefs.language)
-        title = L.t("Estadísticas", "Statistics")
-
-        val pad = (16 * d).toInt()
-        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(pad, pad, pad, pad) }
+    fun addTo(column: LinearLayout) {
         val periods = listOf(1, 7, 14, 30, 90)
-        val spinner = Spinner(this)
+        val spinner = Spinner(activity)
         spinner.adapter = ArrayAdapter(
-            this, android.R.layout.simple_spinner_dropdown_item,
+            activity, android.R.layout.simple_spinner_dropdown_item,
             listOf(L.t("Últimas 24 h", "Last 24 h"), L.t("7 días", "7 days"), L.t("14 días", "14 days"), L.t("30 días", "30 days"), L.t("90 días", "90 days"))
         )
-        spinner.setSelection(1)
+        spinner.setSelection(periods.indexOf(days))
         spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (days == periods[position]) return
                 days = periods[position]
-                render()
+                refresh(true)
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
         column.addView(spinner)
-        column.addView(Button(this).apply {
-            text = L.t("Exportar CSV", "Export CSV")
-            setOnClickListener {
-                startActivityForResult(
-                    Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv")
-                        .putExtra(Intent.EXTRA_TITLE, "glucofree.csv"), EXPORT
-                )
-            }
-        })
-        content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         column.addView(content)
-
-        val scroll = ScrollView(this).apply { setBackgroundColor(0xFF111622.toInt()); addView(column) }
-        scroll.setOnApplyWindowInsetsListener { v, insets ->
-            if (Build.VERSION.SDK_INT >= 30) {
-                val bars = insets.getInsets(WindowInsets.Type.systemBars())
-                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
-            }
-            insets
-        }
-        setContentView(scroll)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        val uri = data?.data ?: return
-        if (requestCode != EXPORT || resultCode != RESULT_OK) return
-        val csv = State.history(this, prefs).csv(System.currentTimeMillis() - days * HistoryStore.DAY_MS)
-        val ok = runCatching { contentResolver.openOutputStream(uri)!!.use { it.write(csv.toByteArray()) } }.isSuccess
-        Toast.makeText(this, if (ok) L.t("Exportado", "Exported") else L.t("No se pudo exportar", "Could not export"), Toast.LENGTH_LONG).show()
     }
 
     private fun text(value: String, size: Float = 14f, color: Int = WHITE, bold: Boolean = false) {
-        content.addView(TextView(this).apply {
+        content.addView(TextView(activity).apply {
             text = value
             textSize = size
             setTextColor(color)
@@ -96,9 +56,9 @@ class StatsActivity : Activity() {
 
     /** Nombre a la izquierda, valor a la derecha y nota debajo. */
     private fun row(name: String, value: String, note: String = "", color: Int = WHITE) {
-        val line = LinearLayout(this)
-        line.addView(TextView(this).apply { text = name; setTextColor(color) }, LinearLayout.LayoutParams(0, -2, 1f))
-        line.addView(TextView(this).apply { text = value; setTextColor(WHITE); typeface = Typeface.DEFAULT_BOLD })
+        val line = LinearLayout(activity)
+        line.addView(TextView(activity).apply { text = name; setTextColor(color) }, LinearLayout.LayoutParams(0, -2, 1f))
+        line.addView(TextView(activity).apply { text = value; setTextColor(WHITE); typeface = Typeface.DEFAULT_BOLD })
         line.setPadding(0, (6 * d).toInt(), 0, 0)
         content.addView(line)
         if (note.isNotEmpty()) text(note, 12f, MUTED)
@@ -106,10 +66,18 @@ class StatsActivity : Activity() {
 
     private fun chart(view: View, height: Int) = content.addView(view, LinearLayout.LayoutParams(-1, (height * d).toInt()))
 
+    /** Vuelve a calcular todo solo si hay una lectura nueva, o si se fuerza. */
+    fun refresh(force: Boolean = false) {
+        val latest = State.snapshot?.current?.timeMs
+        if (!force && latest == shown) return
+        shown = latest
+        render()
+    }
+
     private fun render() {
         content.removeAllViews()
         val now = System.currentTimeMillis()
-        val store = State.history(this, prefs)
+        val store = State.history(activity, prefs)
         val readings = store.between(now - days * HistoryStore.DAY_MS, now)
         val s = Stats.compute(readings, days)
         if (s == null) {
@@ -148,7 +116,7 @@ class StatsActivity : Activity() {
             Triple(L.t("Alta", "High") + " ${v(181)}–${v(250)}", s.high, 0xFFF6AD25.toInt()),
             Triple(L.t("Muy alta", "Very high") + " > ${v(250)}", s.veryHigh, 0xFFD67614.toInt()),
         )
-        chart(RangeBar(this, ranges.map { it.second to it.third }), 18)
+        chart(RangeBar(activity, ranges.map { it.second to it.third }), 18)
         for ((name, share, color) in ranges.reversed())
             row("● $name", String.format(Locale.US, "%.1f %%", share * 100),
                 duration((share * 1440).roundToInt()) + L.t(" al día", " a day"), color)
@@ -157,7 +125,7 @@ class StatsActivity : Activity() {
 
         title(L.t("Patrón por hora del día", "Pattern by hour of day"))
         text(L.t("línea: mediana · banda oscura: 50 % · clara: 80 %", "line: median · dark band: 50 % · light: 80 %"), 12f, MUTED)
-        chart(HourChart(this, s.hours, prefs.mmol), 200)
+        chart(HourChart(activity, s.hours, prefs.mmol), 200)
 
         title(L.t("Observaciones", "Observations"))
         analysis.insights.forEach { text("• $it") }
@@ -175,9 +143,8 @@ class StatsActivity : Activity() {
             )
     }
 
-    companion object {
-        private const val EXPORT = 1
-        private const val WHITE = -1
-        private const val MUTED = 0xFF94A0B8.toInt()
+    private companion object {
+        const val WHITE = -1
+        const val MUTED = 0xFF94A0B8.toInt()
     }
 }

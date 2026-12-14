@@ -48,9 +48,25 @@ public static class Updater
         Pick(await Http.GetStringAsync(Releases), "Glucofree.exe", Version.Parse(L.Version));
 
     /// <summary>Descarga, comprueba la huella y abre el instalador, que cierra y sustituye esta copia.</summary>
-    public static async Task InstallAsync(Update update)
+    public static async Task InstallAsync(Update update, IProgress<int>? progress = null)
     {
-        var bytes = await Http.GetByteArrayAsync(update.Url);
+        using var response = await Http.GetAsync(update.Url, HttpCompletionOption.ResponseHeadersRead);
+        response.EnsureSuccessStatusCode();
+        var total = response.Content.Headers.ContentLength ?? 0;
+        using var memory = new MemoryStream();
+        await using (var input = await response.Content.ReadAsStreamAsync())
+        {
+            var buffer = new byte[81920];
+            int read, last = 0;
+            while ((read = await input.ReadAsync(buffer)) > 0)
+            {
+                memory.Write(buffer, 0, read);
+                if (total <= 0) continue;
+                int percent = (int)(memory.Length * 100 / total);
+                if (percent != last) progress?.Report(last = percent);
+            }
+        }
+        var bytes = memory.ToArray();
         if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException(L.t("El archivo descargado no coincide con el publicado.", "The downloaded file does not match the published one."));
         var folder = Directory.CreateTempSubdirectory("glucofree-update-").FullName;

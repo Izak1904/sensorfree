@@ -2,6 +2,11 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 1.2.0 — 2026-12-14
+- Android: the main screen shows the reading, graph, statistics and analysis; settings moved to the ☰ menu. / La pantalla principal muestra lectura, gráfica, estadísticas y análisis; la configuración pasa al menú ☰.
+- Windows: clicking the floating widget or tray icon opens one window with levels and statistics. / Un clic en el flotante o en el icono abre una ventana con niveles y estadísticas.
+- Both download updates themselves: Windows shows progress; Android saves the APK to Downloads for you to tap. / Ambas descargan las actualizaciones: Windows muestra el progreso; Android guarda el APK en Descargas para que lo toques.
+
 ## 1.1.2 — 2026-12-14
 - Android asks for every permission the first time you open it / Android pide todos los permisos la primera vez que se abre.
 

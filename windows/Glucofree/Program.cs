@@ -40,13 +40,13 @@ if (args is ["--render", var folder])
         }
     });
     // La ventana real, para comprobar que se abre y se pinta.
-    using var form = new StatsForm(s, () => history, () => "Sensor: demo");
+    using var form = new MainForm(s, () => history, () => (snap, null), () => "Sensor: demo", () => { });
     form.Show();
     Application.DoEvents();
     using (var shot = new Bitmap(form.Width, form.Height))
     {
         form.DrawToBitmap(shot, new Rectangle(Point.Empty, form.Size));
-        shot.Save(Path.Combine(folder, "statsform.png"), ImageFormat.Png);
+        shot.Save(Path.Combine(folder, "mainform.png"), ImageFormat.Png);
     }
     return;
 }
@@ -62,7 +62,11 @@ if (args.Contains("--uninstall"))
 if (Installer.ShouldInstall && !args.Contains("--demo")) Installer.StopRunning();
 
 using var mutex = new Mutex(true, "Glucofree.SingleInstance", out bool first);
-if (!first) return;
+if (!first)
+{
+    TrayApp.ShowRequest.Set(); // ya está en marcha: que muestre la ventana
+    return;
+}
 
 // Nadie usa la app sin aceptar antes el aviso legal.
 var settings = Settings.Load();

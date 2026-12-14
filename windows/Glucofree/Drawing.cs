@@ -27,7 +27,7 @@ public sealed class GraphWindow
     }
 }
 
-/// <summary>Todo lo que se dibuja: icono de la bandeja, widget y panel.</summary>
+/// <summary>Todo lo que se dibuja: icono de la bandeja, widget y parte superior de la ventana.</summary>
 public static class Draw
 {
     public static readonly Color Background = Color.FromArgb(17, 22, 34);
@@ -130,9 +130,9 @@ public static class Draw
         Text(g, stale ? L.t($"hace {r.AgeMinutes(now)} min", $"{r.AgeMinutes(now)} min ago") : s.Unit + (s.Demo ? " · DEMO" : ""), 10, FontStyle.Regular, Muted, 13, 33);
     }
 
-    public static readonly Size PanelSize = new(360, 300);
+    public static readonly Size PanelSize = new(720, 340);
 
-    public static readonly RectangleF GraphArea = new(20, 112, 320, 148);
+    public static readonly RectangleF GraphArea = new(20, 112, 680, 188);
 
     public static void Panel(Graphics g, float scale, Settings s, Snapshot? snap, IReadOnlyList<Reading> history, GraphWindow view, string? error, DateTime now)
     {
@@ -143,7 +143,7 @@ public static class Draw
             Text(g, "Glucofree", 22, FontStyle.Bold, Color.White, 20, 18);
             using var font = new Font("Segoe UI", 13, GraphicsUnit.Pixel);
             using var brush = new SolidBrush(Muted);
-            g.DrawString(error ?? L.t("Conectando…", "Connecting…"), font, brush, new RectangleF(20, 60, 320, 200));
+            g.DrawString(error ?? L.t("Conectando…", "Connecting…"), font, brush, new RectangleF(20, 60, 680, 260));
             return;
         }
 
@@ -172,8 +172,8 @@ public static class Draw
         if (error is not null) Text(g, L.t("⚠ sin conexión", "⚠ offline"), 12, FontStyle.Regular, ColorOf(Level.High), 240, 64);
 
         Graph(g, GraphArea, s, history, view, now);
-        Text(g, L.t($"{view.Hours} h · rueda: moverse · Ctrl+rueda: zoom", $"{view.Hours} h · wheel: move · Ctrl+wheel: zoom"), 10, FontStyle.Regular, Muted, 20, 272);
-        Text(g, L.t("No es una app médica · clic derecho: volver a ahora", "Not a medical app · right click: back to now"), 10, FontStyle.Regular, Muted, 20, 285);
+        Text(g, L.t($"{view.Hours} h · rueda: moverse · Ctrl+rueda: zoom", $"{view.Hours} h · wheel: move · Ctrl+wheel: zoom"), 10, FontStyle.Regular, Muted, 20, 312);
+        Text(g, L.t("No es una app médica · clic derecho: volver a ahora", "Not a medical app · right click: back to now"), 10, FontStyle.Regular, Muted, 20, 325);
     }
 
     static void Graph(Graphics g, RectangleF area, Settings s, IReadOnlyList<Reading> history, GraphWindow view, DateTime now)
@@ -197,7 +197,7 @@ public static class Draw
         Text(g, When(from, now), 9, FontStyle.Regular, Muted, area.X, area.Bottom - 1);
         bool live = view.Back == TimeSpan.Zero;
         Text(g, live ? L.t("ahora", "now") : When(to, now), 9, FontStyle.Regular, Muted, area.Right - (live ? 26 : 56), area.Bottom - 1);
-        if (points.Count == 0) Text(g, L.t("Sin datos en este tramo", "No data in this period"), 12, FontStyle.Regular, Muted, area.X + 90, area.Y + 60);
+        if (points.Count == 0) Text(g, L.t("Sin datos en este tramo", "No data in this period"), 12, FontStyle.Regular, Muted, area.X + area.Width / 2 - 70, area.Y + area.Height / 2 - 8);
 
         for (int i = 0; i < points.Count; i++)
         {

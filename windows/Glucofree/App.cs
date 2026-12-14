@@ -3,7 +3,7 @@ using Microsoft.Win32;
 
 namespace Glucofree;
 
-/// <summary>Ventana sin bordes que se pinta con un delegado (widget y panel).</summary>
+/// <summary>Ventana sin bordes que se pinta con un delegado (el widget flotante).</summary>
 sealed class Canvas : Form
 {
     readonly Size _logical;
@@ -44,22 +44,19 @@ sealed class TrayApp : ApplicationContext
 {
     readonly Settings _settings = Settings.Load();
     readonly NotifyIcon _tray = new() { Visible = true, Text = "Glucofree" };
-    readonly Canvas _panel = new(Draw.PanelSize);
     readonly Canvas _widget = new(Draw.WidgetSize) { NoActivate = true };
     readonly System.Windows.Forms.Timer _timer = new() { Interval = 5000 };
     readonly AlertPolicy _alerts = new();
 
     IGlucoseSource? _source;
     HistoryStore _history = new(null);
-    readonly GraphWindow _view = new();
-    StatsForm? _statsForm;
+    MainForm? _main;
     ChangeNotifier _changes = new();
     DateTime _nextUpdateCheck = DateTime.UtcNow.AddSeconds(30);
     bool _updating;
     Snapshot? _snapshot;
     string? _error;
     DateTime _nextFetch = DateTime.MinValue;
-    DateTime _panelClosed = DateTime.MinValue;
     bool _busy;
     int _generation;
 
@@ -67,15 +64,7 @@ sealed class TrayApp : ApplicationContext
     {
         if (forceDemo) _settings.Demo = true;
         L.Set(_settings.Language);
-        _ = _panel.Handle; // crea los controles en el hilo de la interfaz
-        _panel.Render = (g, sc) =>
-        {
-            var now = DateTime.UtcNow;
-            var to = now - _view.Back;
-            Draw.Panel(g, sc, _settings, _snapshot, _history.Between(to.AddHours(-_view.Hours), to), _view, _error, now);
-        };
-        SetupGraphMouse();
-        _panel.Deactivate += (_, _) => { _panel.Hide(); _panelClosed = DateTime.UtcNow; };
+        _ = _widget.Handle; // crea los controles en el hilo de la interfaz
         _widget.Render = (g, sc) => Draw.Widget(g, sc, _settings, _snapshot, DateTime.UtcNow);
         SetupWidgetMouse();
 
@@ -86,16 +75,18 @@ sealed class TrayApp : ApplicationContext
         _widget.ContextMenuStrip = menu;
         _tray.MouseClick += (_, e) =>
         {
-            // El clic que cierra el panel no debe volver a abrirlo.
-            if (e.Button == MouseButtons.Left && DateTime.UtcNow - _panelClosed > TimeSpan.FromMilliseconds(300)) ShowPanel();
+            if (e.Button == MouseButtons.Left) ShowMain();
         };
+        _tray.BalloonTipClicked += (_, _) => ShowMain();
+        // Abrir Glucofree otra vez (menú Inicio) muestra la ventana de la copia que ya está en marcha.
+        ThreadPool.RegisterWaitForSingleObject(ShowRequest, (_, _) => _widget.BeginInvoke(ShowMain), null, -1, false);
 
         ResetSource();
         Refresh();
         ShowWidget();
         _timer.Tick += async (_, _) => await TickAsync();
         _timer.Start();
-        if (_source is null) _panel.BeginInvoke(Configure);
+        if (_source is null) _widget.BeginInvoke(Configure);
         else _ = TickAsync();
     }
 
@@ -106,8 +97,7 @@ sealed class TrayApp : ApplicationContext
         var menu = _menu;
         menu.Items.Clear();
         menu.Items.Add(new ToolStripMenuItem("Glucofree " + L.Version) { Enabled = false });
-        menu.Items.Add(L.t("Ver gráfica", "Show graph"), null, (_, _) => ShowPanel());
-        menu.Items.Add(L.t("Estadísticas…", "Statistics…"), null, (_, _) => ShowStats());
+        menu.Items.Add(L.t("Abrir Glucofree", "Open Glucofree"), null, (_, _) => ShowMain());
         menu.Items.Add(L.t("Actualizar ahora", "Refresh now"), null, (_, _) => { _nextFetch = DateTime.MinValue; _ = TickAsync(); });
         menu.Items.Add(L.t("Silenciar alertas 30 min", "Snooze alerts 30 min"), null, (_, _) => _alerts.Snooze(DateTime.UtcNow, TimeSpan.FromMinutes(30)));
         var widgetItem = new ToolStripMenuItem(L.t("Widget flotante", "Floating widget")) { Checked = _settings.Widget, CheckOnClick = true };
@@ -167,7 +157,7 @@ sealed class TrayApp : ApplicationContext
             }
             else if (MessageBox.Show(L.t($"Hay una versión nueva: {update.Version}. ¿Instalarla ahora?", $"A new version is available: {update.Version}. Install it now?"),
                          "Glucofree", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
-                await Updater.InstallAsync(update);
+                await DownloadAsync(update);
         }
         catch (Exception e)
         {
@@ -175,6 +165,30 @@ sealed class TrayApp : ApplicationContext
             if (manual) MessageBox.Show(L.t("No se pudo actualizar: ", "Could not update: ") + e.Message, "Glucofree");
         }
         finally { _updating = false; }
+    }
+
+    static async Task DownloadAsync(Update update)
+    {
+        using var window = new Form
+        {
+            Text = "Glucofree", FormBorderStyle = FormBorderStyle.FixedDialog, ControlBox = false, TopMost = true,
+            StartPosition = FormStartPosition.CenterScreen, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Font = new Font("Segoe UI", 9.5f),
+        };
+        var layout = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true, Padding = new Padding(16) };
+        var label = new Label { AutoSize = true };
+        var bar = new ProgressBar { Width = 320 * window.DeviceDpi / 96 };
+        layout.Controls.AddRange([label, bar]);
+        window.Controls.Add(layout);
+        void Show(int percent)
+        {
+            if (window.IsDisposed) return;
+            bar.Value = Math.Clamp(percent, 0, 100);
+            label.Text = L.t($"Descargando la versión {update.Version}… {percent} %", $"Downloading version {update.Version}… {percent} %");
+        }
+        Show(0);
+        window.Show();
+        await Updater.InstallAsync(update, new Progress<int>(Show));
     }
 
     async Task TickAsync()
@@ -226,7 +240,7 @@ sealed class TrayApp : ApplicationContext
         _tray.Text = tip.Length > 127 ? tip[..127] : tip;
 
         _widget.Invalidate();
-        _panel.Invalidate();
+        _main?.UpdateData();
 
         if (r is null) return;
         bool alerted = _alerts.ShouldAlert(level, _settings, now);
@@ -257,48 +271,15 @@ sealed class TrayApp : ApplicationContext
         if (_settings.Sound) (level == Level.UrgentLow ? SystemSounds.Hand : SystemSounds.Exclamation).Play();
     }
 
-    void ShowPanel()
-    {
-        _view.Back = TimeSpan.Zero;
-        _view.CursorUtc = null;
-        _panel.ApplySize();
-        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
-        _panel.Location = new Point(area.Right - _panel.Width - 8, area.Bottom - _panel.Height - 8);
-        _panel.Show();
-        _panel.Activate();
-    }
+    public static readonly EventWaitHandle ShowRequest = new(false, EventResetMode.AutoReset, "Glucofree.Show");
 
-    void SetupGraphMouse()
+    void ShowMain()
     {
-        _panel.MouseMove += (_, e) =>
-        {
-            float x = e.X * 96f / _panel.DeviceDpi, y = e.Y * 96f / _panel.DeviceDpi;
-            var a = Draw.GraphArea;
-            _view.CursorUtc = a.Contains(x, y)
-                ? (DateTime.UtcNow - _view.Back).AddHours(-_view.Hours * (1 - (x - a.X) / a.Width)) : null;
-            _panel.Invalidate();
-        };
-        _panel.MouseWheel += (_, e) =>
-        {
-            int step = Math.Sign(e.Delta);
-            if (Control.ModifierKeys.HasFlag(Keys.Control)) _view.Zoom(-step);
-            else _view.Scroll(step);
-            _panel.Invalidate();
-        };
-        _panel.MouseClick += (_, e) =>
-        {
-            if (e.Button != MouseButtons.Right) return;
-            _view.Back = TimeSpan.Zero;
-            _panel.Invalidate();
-        };
-    }
-
-    void ShowStats()
-    {
-        if (_statsForm is { IsDisposed: false }) { _statsForm.Activate(); return; }
-        _statsForm = new StatsForm(_settings, () => _history, SensorText);
-        _statsForm.Show();
-        _statsForm.Activate();
+        if (_main is not { IsDisposed: false })
+            _main = new MainForm(_settings, () => _history, () => (_snapshot, _error), SensorText, Configure);
+        _main.Show();
+        if (_main.WindowState == FormWindowState.Minimized) _main.WindowState = FormWindowState.Normal;
+        _main.Activate();
     }
 
     string SensorText() => _snapshot?.SensorStartUtc is { } start
@@ -340,7 +321,7 @@ sealed class TrayApp : ApplicationContext
         _widget.MouseUp += (_, e) =>
         {
             if (e.Button != MouseButtons.Left) return;
-            if (!moved) { ShowPanel(); return; }
+            if (!moved) { ShowMain(); return; }
             (_settings.WidgetX, _settings.WidgetY) = (_widget.Left, _widget.Top);
             _settings.Save();
         };
@@ -358,9 +339,12 @@ sealed class TrayApp : ApplicationContext
             _settings.Save();
             L.Set(_settings.Language);
             BuildMenu();
+            bool reopen = _main is { IsDisposed: false, Visible: true };
+            _main?.Close(); // se abre de nuevo con el idioma y las unidades elegidas
             ResetSource();
             ShowWidget();
             Refresh();
+            if (reopen) ShowMain();
             _ = TickAsync();
         }
         _configuring = false;

@@ -33,14 +33,14 @@ The sensor sends data to the LibreLink app, which uploads it to Abbott's cloud. 
 Run `Glucofree.exe` once: after you accept the legal notice it installs itself (no admin rights), adds a Start
 menu entry and starts with Windows. Uninstall it from *Settings → Apps*.
 
-Coloured number in the system tray, draggable floating widget, 12-hour graph, low/high/no-data alerts, start with
+Coloured number in the system tray, draggable floating widget, one window with graph and statistics (click the icon or widget), low/high/no-data alerts, start with
 Windows. Also notifies when the value changes by more than 15 mg/dL (adjustable). On Windows 11, drag the icon out of the `^` menu onto the taskbar.
 
 ### Android 8.0+
 It starts again by itself after a reboot. On Huawei phones also set *Settings → Apps → App launch → Glucofree →
 Manage manually* and enable all three switches.
 
-Number in the status bar and on the lock screen, floating bubble, alerts with snooze. The first time you open it, it
+The main screen shows the reading, graph and statistics; settings are in the ☰ menu. Number in the status bar and on the lock screen, floating bubble, alerts with snooze. The first time you open it, it
 asks for notifications, floating window and background activity. Also remove battery restrictions for Glucofree.
 
 **Watches and bands:** a notification is sent when the value changes by more than 15 mg/dL (adjustable).
@@ -51,7 +51,7 @@ Glucofree. The watch may stay silent while you are using the phone.
 Move back through the graph (PC: mouse wheel; phone: buttons and finger). Statistics include time in range, GMI,
 variability, risk indexes, hourly pattern, daily table and CSV export. The cloud only returns about 12 hours, so history
 builds up from the moment you install (kept 90 days, only on your device). The apps check GitHub once a day for a new
-version: Windows installs it if you agree; Android opens the download page.
+version and download it if you agree: Windows installs it; Android saves the APK to Downloads and you tap it to install (Android 9 and older use the browser).
 
 ### Privacy
 No servers of our own, no telemetry: the apps only talk to `*.libreview.io` and, to look for updates (you can turn it
@@ -86,14 +86,14 @@ El sensor envía los datos a la app LibreLink, que los sube a la nube de Abbott.
 Abre `Glucofree.exe` una vez: al aceptar el aviso legal se instala solo (sin permisos de administrador), se añade
 al menú Inicio y arranca con Windows. Se desinstala desde *Configuración → Aplicaciones*.
 
-Número con color en la bandeja, widget flotante que se arrastra, gráfica de 12 horas, alertas de baja/alta/sin datos
+Número con color en la bandeja, widget flotante que se arrastra, una ventana con gráfica y estadísticas (clic en el icono o el flotante), alertas de baja/alta/sin datos
 e inicio con Windows. Avisa también cuando el valor cambia más de 15 mg/dL (ajustable). En Windows 11 arrastra el icono desde la flecha `^` hasta la barra de tareas.
 
 ### Android 8.0+
 Vuelve a arrancar solo al reiniciar el teléfono. En teléfonos Huawei ve además a *Ajustes → Aplicaciones → Inicio
 de aplicaciones → Glucofree → Gestionar manualmente* y activa los tres interruptores.
 
-Número en la barra de estado y en la pantalla de bloqueo, burbuja flotante y alertas con «silenciar». La primera vez que la
+La pantalla principal muestra lectura, gráfica y estadísticas; la configuración está en el menú ☰. Número en la barra de estado y en la pantalla de bloqueo, burbuja flotante y alertas con «silenciar». La primera vez que la
 abres pide notificaciones, ventana flotante y segundo plano. Quita también las restricciones de batería a Glucofree.
 
 **Relojes y pulseras:** envía una notificación cuando el valor cambia más de 15 mg/dL (ajustable).
@@ -104,7 +104,7 @@ Glucofree. El reloj puede no avisar mientras estás usando el teléfono.
 Retrocede en la gráfica (PC: rueda del ratón; teléfono: botones y dedo). Las estadísticas incluyen tiempo en rango, GMI,
 variabilidad, índices de riesgo, patrón por hora, resumen diario y exportación a CSV. La nube solo entrega unas 12 horas,
 así que el historial se acumula desde que instalas (90 días, solo en tu equipo). Las apps consultan GitHub una vez al día
-por si hay versión nueva: Windows la instala si aceptas; Android abre la página de descarga.
+por si hay versión nueva y la descargan si aceptas: Windows la instala; Android guarda el APK en Descargas y lo tocas para instalarlo (Android 9 y anteriores usan el navegador).
 
 ### Privacidad
 Sin servidores propios ni telemetría: las apps solo hablan con `*.libreview.io` y, para buscar actualizaciones (se puede

@@ -107,12 +107,15 @@ class GlucoseService : Service() {
         prefs.lastUpdateCheck = now
         Thread {
             val update = runCatching { Updater.check(this) }.getOrNull() ?: return@Thread
-            val open = PendingIntent.getActivity(this, 3, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val open = PendingIntent.getActivity(
+                this, 3, Intent(this, MainActivity::class.java).putExtra(EXTRA_UPDATE, true),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
             getSystemService(NotificationManager::class.java).notify(
                 ID_UPDATE, Notification.Builder(this, "status")
                     .setSmallIcon(R.drawable.ic_launcher)
                     .setContentTitle(L.t("Actualización disponible", "Update available"))
-                    .setContentText(L.t("Toca para ver la versión ${update.version}", "Tap to see version ${update.version}"))
+                    .setContentText(L.t("Toca para descargar la versión ${update.version}", "Tap to download version ${update.version}"))
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .build()
