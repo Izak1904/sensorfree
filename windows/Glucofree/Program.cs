@@ -38,6 +38,14 @@ if (args is ["--render", var folder])
         using (var g = Graphics.FromImage(shot)) form.Render(g, 1.5f);
         shot.Save(Path.Combine(folder, names[tab]), ImageFormat.Png);
     }
+    using var setup = new SettingsForm(new Settings { Email = "demo@example.com" });
+    setup.Show();
+    Application.DoEvents();
+    using (var shot = new Bitmap(setup.Width, setup.Height))
+    {
+        setup.DrawToBitmap(shot, new Rectangle(Point.Empty, setup.Size));
+        shot.Save(Path.Combine(folder, "config.png"), ImageFormat.Png);
+    }
     return;
 }
 

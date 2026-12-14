@@ -4,13 +4,11 @@ import android.app.Activity
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
-import android.widget.ArrayAdapter
 import android.widget.Button
-import android.widget.CheckBox
+import android.view.Gravity
+import android.widget.Switch
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.Spinner
-import android.widget.TextView
 import android.widget.Toast
 
 /** Cuenta, umbrales, opciones y permisos. */
@@ -25,54 +23,77 @@ class SettingsActivity : Activity() {
         permissions = Permissions(this, prefs)
         val column = column()
 
-        fun <T : View> add(view: T): T {
-            column.addView(view, LinearLayout.LayoutParams(-1, -2))
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(10)) }
+        header.addView(pill(L.t("← Volver", "← Back")) { finish() }, LinearLayout.LayoutParams(-2, -2))
+        header.addView(text(L.t("Configuración", "Settings"), 21f, bold = true).apply { setPadding(dp(14), 0, 0, 0) })
+        column.addView(header)
+
+        var card = column.card(L.t("Cuenta LibreLinkUp", "LibreLinkUp account"))
+        fun <T : View> add(view: T, into: LinearLayout = card): T {
+            into.addView(view, LinearLayout.LayoutParams(-1, -2))
             return view
         }
-        fun label(text: String, size: Float = 14f) = add(TextView(this).apply {
-            this.text = text
-            textSize = size
-            setTextColor(MUTED)
-        })
-        fun field(title: String, initial: String, type: Int): EditText {
-            label(title, 12f)
-            return add(EditText(this).apply { inputType = type; setText(initial); setSingleLine() })
+        fun field(title: String, initial: String, type: Int, into: LinearLayout = card): EditText {
+            add(text(title, 12f, MUTED).apply { setPadding(dp(2), dp(8), 0, dp(4)) }, into)
+            return add(EditText(this).apply {
+                inputType = type
+                setText(initial)
+                setSingleLine()
+                textSize = 16f
+                background = rounded(CHIP, 10)
+                setPadding(dp(12), dp(11), dp(12), dp(11))
+            }, into)
         }
-        fun number(title: String, initial: Int) = field(title, initial.toString(), InputType.TYPE_CLASS_NUMBER)
-        fun check(title: String, on: Boolean) = add(CheckBox(this).apply { text = title; isChecked = on })
-        fun button(title: String, click: () -> Unit) = add(Button(this).apply { text = title; setOnClickListener { click() } })
+        /** Dos números uno al lado del otro. */
+        fun pair(a: String, first: Int, b: String, second: Int): Pair<EditText, EditText> {
+            val line = LinearLayout(this)
+            val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            line.addView(left, LinearLayout.LayoutParams(0, -2, 1f))
+            line.addView(right, LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(10) })
+            add(line)
+            return field(a, first.toString(), InputType.TYPE_CLASS_NUMBER, left) to field(b, second.toString(), InputType.TYPE_CLASS_NUMBER, right)
+        }
+        fun check(title: String, on: Boolean) = add(Switch(this).apply {
+            text = title
+            isChecked = on
+            textSize = 15f
+            setPadding(0, dp(12), 0, dp(12))
+        })
+        fun button(title: String, primary: Boolean = false, click: () -> Unit) =
+            column.addView(pill(title, primary, click), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
-        button(L.t("← Volver", "← Back")) { finish() }
-        label(L.t("\nCuenta LibreLinkUp", "\nLibreLinkUp account"), 18f)
         val email = field(L.t("Correo", "Email"), prefs.email, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         val password = field(L.t("Contraseña", "Password"), "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         if (prefs.hasPassword) password.hint = L.t("(guardada)", "(saved)")
 
-        label(L.t("\nAjustes (umbrales en mg/dL)", "\nSettings (thresholds in mg/dL)"), 18f)
+        card = column.card(L.t("Umbrales (mg/dL) y tiempos", "Thresholds (mg/dL) and timing"))
         val limits = prefs.limits
-        val urgent = number(L.t("Muy baja", "Very low"), limits.urgentLow)
-        val low = number(L.t("Baja", "Low"), limits.low)
-        val high = number(L.t("Alta", "High"), limits.high)
-        val stale = number(L.t("Sin datos tras (min)", "No data after (min)"), limits.staleMinutes)
-        val repeat = number(L.t("Repetir alerta cada (min)", "Repeat alert every (min)"), prefs.repeatMinutes)
-        label(L.t("Idioma", "Language"), 12f)
-        val languages = listOf("auto", "es", "en")
-        val language = add(Spinner(this).apply {
-            adapter = ArrayAdapter(this@SettingsActivity, android.R.layout.simple_spinner_dropdown_item, listOf("Auto", "Español", "English"))
-            setSelection(languages.indexOf(prefs.language).coerceAtLeast(0))
-        })
-        val mmol = check(L.t("Mostrar en mmol/L", "Show in mmol/L"), prefs.mmol)
+        val (urgent, low) = pair(L.t("Muy baja", "Very low"), limits.urgentLow, L.t("Baja", "Low"), limits.low)
+        val (high, stale) = pair(L.t("Alta", "High"), limits.high, L.t("Sin datos tras (min)", "No data after (min)"), limits.staleMinutes)
+        val (repeat, delta) = pair(L.t("Repetir alerta (min)", "Repeat alert (min)"), prefs.repeatMinutes, L.t("Cambio al reloj", "Watch change"), prefs.watchDelta)
+
+        card = column.card(L.t("Alertas y reloj", "Alerts and watch"))
         val alerts = check(L.t("Alertas", "Alerts"), prefs.alerts)
         val sound = check(L.t("Alertas con sonido", "Alert sounds"), prefs.sound)
+        val watch = check(L.t("Enviar al reloj cuando el valor cambie", "Send to watch when the value changes"), prefs.watch)
+
+        card = column.card("General")
+        add(text("Idioma / Language", 12f, MUTED))
+        val languages = listOf("auto", "es", "en")
+        var chosen = languages.indexOf(prefs.language).coerceAtLeast(0)
+        val choices = mutableListOf<Button>()
+        for ((n, name) in listOf("Auto", "Español", "English").withIndex()) choices.add(pill(name, n == chosen) {
+            chosen = n
+            choices.forEachIndexed { index, it -> it.highlight(index == n) }
+        })
+        card.row(*choices.toTypedArray())
+        val mmol = check(L.t("Mostrar en mmol/L", "Show in mmol/L"), prefs.mmol)
         val bubble = check(L.t("Ventana flotante", "Floating bubble"), prefs.bubble)
+        val updates = check(L.t("Buscar actualizaciones automáticamente", "Check for updates automatically"), prefs.checkUpdates)
         val demo = check(L.t("Modo demostración (datos inventados)", "Demo mode (made-up data)"), prefs.demo)
 
-        val watch = check(L.t("Enviar al reloj cuando el valor cambie", "Send to watch when the value changes"), prefs.watch)
-        val delta = number(L.t("Cambio para avisar al reloj (mg/dL)", "Change that notifies the watch (mg/dL)"), prefs.watchDelta)
-
-        val updates = check(L.t("Buscar actualizaciones automáticamente", "Check for updates automatically"), prefs.checkUpdates)
-
-        button(L.t("Guardar e iniciar", "Save and start")) {
+        button(L.t("Guardar e iniciar", "Save and start"), true) {
             val new = Limits(
                 urgent.text.toString().toIntOrNull() ?: 0, low.text.toString().toIntOrNull() ?: 0,
                 high.text.toString().toIntOrNull() ?: 0, stale.text.toString().toIntOrNull() ?: 0
@@ -99,8 +120,8 @@ class SettingsActivity : Activity() {
             prefs.checkUpdates = updates.isChecked
             prefs.watch = watch.isChecked
             prefs.watchDelta = (delta.text.toString().toIntOrNull() ?: 15).coerceIn(5, 100)
-            val languageChanged = prefs.language != languages[language.selectedItemPosition]
-            prefs.language = languages[language.selectedItemPosition]
+            val languageChanged = prefs.language != languages[chosen]
+            prefs.language = languages[chosen]
             L.set(prefs.language)
             prefs.running = true
             GlucoseService.start(this, GlucoseService.ACTION_RELOAD)
@@ -109,7 +130,7 @@ class SettingsActivity : Activity() {
         }
         button(L.t("Detener", "Stop")) { GlucoseService.start(this, GlucoseService.ACTION_STOP) }
 
-        label(L.t("\nPermisos necesarios", "\nRequired permissions"), 18f)
+        column.addView(text(L.t("Permisos", "Permissions"), 17f, bold = true).apply { setPadding(dp(4), dp(10), 0, dp(8)) })
         button(L.t("Permitir ventana flotante", "Allow floating bubble")) { permissions.askOverlay() }
         button(L.t("Permitir funcionar en segundo plano", "Allow background activity")) { permissions.askBattery() }
 

@@ -5,7 +5,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -29,6 +28,8 @@ class MainActivity : Activity() {
     private lateinit var permissions: Permissions
     private lateinit var value: TextView
     private lateinit var detail: TextView
+    private lateinit var status: TextView
+    private lateinit var setup: Button
     private lateinit var graph: GraphView
     private lateinit var stats: StatsSection
     private var language = ""
@@ -48,44 +49,42 @@ class MainActivity : Activity() {
         L.set(language)
         permissions = Permissions(this, prefs)
         stats = StatsSection(this, prefs)
-        val d = resources.displayMetrics.density
         val column = column()
 
-        fun <T : View> add(view: T, height: Int = LinearLayout.LayoutParams.WRAP_CONTENT): T {
-            column.addView(view, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height))
-            return view
-        }
-        fun label(text: String, size: Float = 14f) = add(TextView(this).apply {
-            this.text = text
-            textSize = size
-            setTextColor(MUTED)
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, dp(10)) }
+        top.addView(View(this).apply { background = rounded(Level.IN_RANGE.color, 8) }, LinearLayout.LayoutParams(dp(14), dp(14)))
+        top.addView(text("Glucofree", 21f, bold = true).apply { setPadding(dp(10), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        lateinit var menu: Button
+        menu = pill(L.t("☰ Menú", "☰ Menu")) { showMenu(menu) }
+        top.addView(menu, LinearLayout.LayoutParams(-2, -2))
+        column.addView(top, LinearLayout.LayoutParams(-1, -2))
+
+        val reading = column.card()
+        value = text("", 76f, bold = true)
+        status = text("", 15f, DARK, true).apply { setPadding(dp(14), dp(5), dp(14), dp(5)) }
+        detail = text("", 14f, MUTED).apply { setPadding(0, dp(8), 0, 0) }
+        setup = pill(L.t("Configurar mi cuenta", "Set up my account"), true) { startActivity(Intent(this, SettingsActivity::class.java)) }
+        reading.addView(value)
+        reading.addView(status, LinearLayout.LayoutParams(-2, -2))
+        reading.addView(detail)
+        reading.addView(setup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+
+        val chart = column.card(L.t("Glucosa", "Glucose"))
+        graph = GraphView(this)
+        chart.addView(graph, LinearLayout.LayoutParams(-1, dp(220)))
+        chart.row(pill("◀") { graph.scroll(1) }, pill(L.t("Ahora", "Now")) { graph.toNow() }, pill("▶") { graph.scroll(-1) })
+        val spans = mutableListOf<Button>()
+        for (hours in listOf(3, 6, 12, 24)) spans.add(pill("$hours h", graph.hours == hours) {
+            graph.hours = hours
+            spans.forEach { it.highlight(it.text == "$hours h") }
         })
-        fun button(title: String, click: () -> Unit) = add(Button(this).apply { text = title; setOnClickListener { click() } })
+        chart.row(*spans.toTypedArray())
+        chart.addView(text(L.t("Desliza el dedo por la gráfica para ver cada lectura.", "Slide your finger on the graph to see each reading."), 12f, MUTED).apply { setPadding(0, dp(8), 0, 0) })
 
-        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(TextView(this).apply { text = "Glucofree"; textSize = 20f; setTextColor(MUTED) }, LinearLayout.LayoutParams(0, -2, 1f))
-        top.addView(Button(this).apply { text = L.t("☰ Menú", "☰ Menu"); setOnClickListener { showMenu(it) } })
-        add(top)
-
-        value = add(TextView(this).apply { textSize = 72f; typeface = Typeface.DEFAULT_BOLD })
-        detail = label("")
-        graph = add(GraphView(this), (220 * d).toInt())
-        fun buttons(vararg items: Pair<String, () -> Unit>) {
-            val line = LinearLayout(this)
-            for ((title, click) in items) line.addView(
-                Button(this).apply { text = title; minWidth = 0; minimumWidth = 0; setOnClickListener { click() } },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            )
-            add(line)
-        }
-        buttons("◀" to { graph.scroll(1) }, L.t("Ahora", "Now") to { graph.toNow() }, "▶" to { graph.scroll(-1) })
-        buttons("3 h" to { graph.hours = 3 }, "6 h" to { graph.hours = 6 }, "12 h" to { graph.hours = 12 }, "24 h" to { graph.hours = 24 })
-        label(L.t("Desliza el dedo por la gráfica para ver cada lectura.", "Slide your finger on the graph to see each reading."), 12f)
-
-        label(L.t("\nEstadísticas y análisis", "\nStatistics and analysis"), 20f)
+        column.addView(text(L.t("Estadísticas y análisis", "Statistics and analysis"), 19f, bold = true).apply { setPadding(dp(4), dp(6), 0, dp(8)) })
         stats.addTo(column)
-        button(L.t("Exportar CSV", "Export CSV")) { export() }
-        label(L.t("Glucofree no es una aplicación médica. La usas bajo tu propia responsabilidad y riesgo.", "Glucofree is not a medical app. You use it at your own risk and responsibility."), 12f)
+        column.addView(pill(L.t("Exportar CSV", "Export CSV")) { export() }, LinearLayout.LayoutParams(-1, -2))
+        column.addView(text(L.t("Glucofree no es una aplicación médica. La usas bajo tu propia responsabilidad y riesgo.", "Glucofree is not a medical app. You use it at your own risk and responsibility."), 12f, MUTED).apply { setPadding(dp(4), dp(10), dp(4), 0) })
         show(column)
 
         if (prefs.acceptedTerms < L.TERMS_VERSION) showTerms(true)
@@ -265,6 +264,8 @@ class MainActivity : Activity() {
         graph.show(State.history(this, prefs), prefs.limits, prefs.mmol)
         if (snapshot == null) {
             value.text = "--"
+            status.visibility = View.GONE
+            setup.visibility = if (prefs.running) View.GONE else View.VISIBLE
             value.setTextColor(Level.STALE.color)
             detail.text = State.error ?: if (prefs.running) L.t("Conectando…", "Connecting…") else L.t("Abre ☰ Menú → Configuración y escribe tu cuenta.", "Open ☰ Menu → Settings and enter your account.")
             return
@@ -273,8 +274,12 @@ class MainActivity : Activity() {
         val level = prefs.limits.level(r, now)
         value.text = "${formatValue(r.mgdl, prefs.mmol)} ${if (level == Level.STALE) "?" else r.arrow}"
         value.setTextColor(level.color)
+        status.visibility = View.VISIBLE
+        status.text = level.label
+        status.background = rounded(level.color, 20)
+        setup.visibility = View.GONE
         val age = r.ageMinutes(now)
-        detail.text = "${if (prefs.mmol) "mmol/L" else "mg/dL"} · ${level.label} · " +
+        detail.text = "${if (prefs.mmol) "mmol/L" else "mg/dL"} · " +
             (if (age == 0) L.t("ahora mismo", "just now") else L.t("hace $age min", "$age min ago")) +
             (if (prefs.demo) " · DEMO" else "") + (State.error?.let { "\n$it" } ?: "")
     }

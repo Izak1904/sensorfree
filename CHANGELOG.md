@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 1.5.0 — 2026-12-14
+- Same dark card style for the Windows settings window and for both Android screens. / El mismo estilo oscuro de tarjetas en la configuración de Windows y en las dos pantallas de Android.
+
 ## 1.4.0 — 2026-12-14
 - Windows: redesigned window: a dark dashboard next to the tray with the reading, graph and Summary, Analysis and Day by day tabs. / Ventana rediseñada: un panel oscuro junto a la bandeja con la lectura, la gráfica y las pestañas Resumen, Análisis y Día a día.
 

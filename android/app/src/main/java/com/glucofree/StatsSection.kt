@@ -2,12 +2,9 @@ package com.glucofree
 
 import android.app.Activity
 import android.app.AlertDialog
-import android.graphics.Typeface
 import android.view.View
-import android.widget.AdapterView
-import android.widget.ArrayAdapter
+import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.Spinner
 import android.widget.TextView
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -18,32 +15,44 @@ class StatsSection(private val activity: Activity, private val prefs: Prefs) {
     var days = 7
         private set
     private var shown: Long? = null
-    private val d get() = activity.resources.displayMetrics.density
     private val content = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+
+    private var target = content
 
     fun addTo(column: LinearLayout) {
         val periods = listOf(1, 7, 14, 30, 90)
-        val spinner = Spinner(activity)
-        spinner.adapter = ArrayAdapter(
-            activity, android.R.layout.simple_spinner_dropdown_item,
-            listOf(L.t("Últimas 24 h", "Last 24 h"), L.t("7 días", "7 days"), L.t("14 días", "14 days"), L.t("30 días", "30 days"), L.t("90 días", "90 days"))
-        )
-        spinner.setSelection(periods.indexOf(days))
-        spinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
-                if (days == periods[position]) return
-                days = periods[position]
-                refresh(true)
-            }
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-        }
-        column.addView(spinner)
-        column.addView(TextView(activity).apply {
-            text = L.t("Toca una estadística para ver qué significa.", "Tap a statistic to see what it means.")
-            textSize = 12f
-            setTextColor(MUTED)
+        val pills = mutableListOf<Button>()
+        for ((i, name) in listOf("24 h", "7 d", "14 d", "30 d", "90 d").withIndex()) pills.add(activity.pill(name, periods[i] == days) {
+            days = periods[i]
+            pills.forEachIndexed { index, it -> it.highlight(index == i) }
+            refresh(true)
+        })
+        column.row(*pills.toTypedArray())
+        column.addView(activity.text(L.t("Toca cualquier dato para ver qué significa.", "Tap any figure to see what it means."), 12f, MUTED).apply {
+            setPadding(activity.dp(4), activity.dp(6), 0, activity.dp(8))
         })
         column.addView(content)
+    }
+
+    /** Fichas de dos en dos. */
+    private fun tiles(vararg items: Triple<String, String, String>) {
+        for (pair in items.toList().chunked(2)) {
+            val line = LinearLayout(activity)
+            for ((n, item) in pair.withIndex()) {
+                val (name, figure, note) = item
+                val tile = LinearLayout(activity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = activity.rounded(CHIP, 12)
+                    setPadding(activity.dp(12), activity.dp(8), activity.dp(8), activity.dp(8))
+                    addView(activity.text(name, 12f, MUTED))
+                    addView(activity.text(figure, if (figure.length > 8) 18f else 24f, bold = true))
+                    addView(activity.text(note, 11f, MUTED))
+                }
+                explainable(tile, name)
+                line.addView(tile, LinearLayout.LayoutParams(0, -1, 1f).apply { if (n > 0) marginStart = activity.dp(8) })
+            }
+            target.addView(line, LinearLayout.LayoutParams(-1, -2).apply { topMargin = activity.dp(8) })
+        }
     }
 
     /** Si hay explicación, al tocar la vista se muestra. */
@@ -55,31 +64,27 @@ class StatsSection(private val activity: Activity, private val prefs: Prefs) {
     }
 
     private fun text(value: String, size: Float = 14f, color: Int = WHITE, bold: Boolean = false): TextView =
-        TextView(activity).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            if (bold) typeface = Typeface.DEFAULT_BOLD
-            content.addView(this)
-        }
+        activity.text(value, size, color, bold).also { target.addView(it) }
 
+    /** Cada título empieza una tarjeta nueva. */
     private fun title(value: String) {
-        text("")
-        explainable(text("$value  ⓘ", 18f, bold = true), value)
+        target = content.card()
+        explainable(text("$value  ⓘ", 17f, bold = true), value)
     }
 
     /** Nombre a la izquierda, valor a la derecha y nota debajo. */
     private fun row(name: String, value: String, note: String = "", color: Int = WHITE) {
         val line = LinearLayout(activity)
-        line.addView(TextView(activity).apply { text = name; setTextColor(color) }, LinearLayout.LayoutParams(0, -2, 1f))
-        line.addView(TextView(activity).apply { text = value; setTextColor(WHITE); typeface = Typeface.DEFAULT_BOLD })
-        line.setPadding(0, (6 * d).toInt(), 0, 0)
-        content.addView(line)
+        line.addView(activity.text(name, color = color), LinearLayout.LayoutParams(0, -2, 1f))
+        line.addView(activity.text(value, bold = true))
+        line.setPadding(0, activity.dp(8), 0, 0)
+        target.addView(line)
         explainable(line, name)
         if (note.isNotEmpty()) explainable(text(note, 12f, MUTED), name)
     }
 
-    private fun chart(view: View, height: Int) = content.addView(view, LinearLayout.LayoutParams(-1, (height * d).toInt()))
+    private fun chart(view: View, height: Int) =
+        target.addView(view, LinearLayout.LayoutParams(-1, activity.dp(height)).apply { topMargin = activity.dp(8) })
 
     /** Vuelve a calcular todo solo si hay una lectura nueva, o si se fuerza. */
     fun refresh(force: Boolean = false) {
@@ -91,6 +96,7 @@ class StatsSection(private val activity: Activity, private val prefs: Prefs) {
 
     private fun render() {
         content.removeAllViews()
+        target = content
         val now = System.currentTimeMillis()
         val store = State.history(activity, prefs)
         val readings = store.between(now - days * HistoryStore.DAY_MS, now)
@@ -109,15 +115,17 @@ class StatsSection(private val activity: Activity, private val prefs: Prefs) {
         fun duration(minutes: Int) = if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
 
         title(L.t("Resumen", "Summary"))
-        row(L.t("Promedio", "Average"), "${f(s.mean)} $unit")
-        row("GMI (≈ A1c)", String.format(Locale.US, "%.1f %%", s.gmi),
-            if (s.days.size < 14) L.t("orientativo: menos de 14 días", "rough: under 14 days") else L.t("estimación", "estimate"))
-        row(L.t("Variabilidad (CV)", "Variability (CV)"), "${s.cv.roundToInt()} %", L.t("estable si ≤ 36 %", "stable if ≤ 36 %"))
-        row(L.t("Desviación estándar", "Standard deviation"), f(s.sd))
-        row(L.t("Mediana", "Median"), f(s.median))
-        row(L.t("Mínima / máxima", "Lowest / highest"), "${v(s.min)} / ${v(s.max)}")
-        row(L.t("Noche (0–6 h) / día", "Night (0–6 h) / day"), "${f(s.night)} / ${f(s.daytime)}")
-        row(L.t("Datos disponibles", "Data coverage"), pct(s.coverage), L.t("${s.days.size} días con datos", "${s.days.size} days with data"))
+        tiles(
+            Triple(L.t("Promedio", "Average"), f(s.mean), unit),
+            Triple("GMI (≈ A1c)", String.format(Locale.US, "%.1f %%", s.gmi),
+                if (s.days.size < 14) L.t("orientativo", "rough") else L.t("estimación", "estimate")),
+            Triple(L.t("Variabilidad (CV)", "Variability (CV)"), "${s.cv.roundToInt()} %", L.t("estable si ≤ 36 %", "stable if ≤ 36 %")),
+            Triple(L.t("Desviación estándar", "Standard deviation"), f(s.sd), unit),
+            Triple(L.t("Mediana", "Median"), f(s.median), unit),
+            Triple(L.t("Mínima / máxima", "Lowest / highest"), "${v(s.min)} / ${v(s.max)}", unit),
+            Triple(L.t("Noche (0–6 h) / día", "Night (0–6 h) / day"), "${f(s.night)} / ${f(s.daytime)}", unit),
+            Triple(L.t("Datos disponibles", "Data coverage"), pct(s.coverage), L.t("${s.days.size} días con datos", "${s.days.size} days with data")),
+        )
         State.snapshot?.sensorStartMs?.let {
             val day = (now - it) / HistoryStore.DAY_MS + 1
             row(L.t("Sensor: día de uso", "Sensor: day of use"), "$day")
@@ -160,6 +168,5 @@ class StatsSection(private val activity: Activity, private val prefs: Prefs) {
 
     private companion object {
         const val WHITE = -1
-        const val MUTED = 0xFF94A0B8.toInt()
     }
 }

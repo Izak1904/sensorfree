@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Glucofree" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#60A5FA</item>
+        <item name="android:colorControlActivated">#60A5FA</item>
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:colorBackground">@color/background</item>
+        <item name="android:colorBackgroundFloating">#252E44</item>
+        <item name="android:statusBarColor">@color/background</item>
+        <item name="android:navigationBarColor">@color/background</item>
+    </style>
+    <color name="background">#111622</color>
+</resources>
