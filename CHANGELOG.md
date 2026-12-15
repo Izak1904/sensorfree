@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 1.6.1 — 2026-12-15
+- The Ko-fi button is now labelled “Donations”, and the README shows a larger button. / El botón de Ko-fi ahora dice «Donaciones» y el README muestra un botón más grande.
+
 ## 1.6.0 — 2026-12-15
 - Voluntary “Support development” button (Ko-fi) in the README, the PC window and tray menu, and the phone's main screen and menu. It adds no features or support. / Botón voluntario «Apoya el desarrollo» (Ko-fi) en el README, la ventana y el menú del PC, y la pantalla principal y el menú del teléfono. No da funciones ni soporte.
 

@@ -299,7 +299,7 @@ sealed class MainForm : Form
             int period = i;
             Button(g, new(390 + i * 74, 12, 68, 28), periods[i], _period == i, () => { _period = period; _dayOffset = 0; Reload(); });
         }
-        Button(g, new(272, 12, 108, 28), L.t("☕ Apoyar", "☕ Support"), false, () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(L.DonateUrl) { UseShellExecute = true }));
+        Button(g, new(272, 12, 108, 28), L.t("☕ Donar", "☕ Donate"), false, () => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(L.DonateUrl) { UseShellExecute = true }));
         Button(g, new(782, 12, 108, 28), L.t("Exportar CSV", "Export CSV"), false, () => BeginInvoke(Export));
         // Al guardar, la ventana se vuelve a crear: se llama fuera del clic.
         Button(g, new(898, 12, 140, 28), L.t("Configuración", "Settings"), false, () => { Hide(); BeginInvoke(_configure); });

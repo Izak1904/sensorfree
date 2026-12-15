@@ -3,10 +3,10 @@
 [English](#english) · [Español](#español)
 
 <p align="center">
-  <a href="https://ko-fi.com/M3U52CHAYW"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi" height="48"></a>
+  <a href="https://ko-fi.com/M3U52CHAYW"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Donations on Ko-fi / Donaciones en Ko-fi" height="48"></a>
 </p>
-<p align="center"><b>☕ Glucofree is free. If it helps you, you can support its development — voluntary, no extras or support in return.</b><br>
-<b>☕ Glucofree es gratis. Si te sirve, puedes apoyar su desarrollo — es voluntario y no da extras ni soporte.</b></p>
+<p align="center"><b>☕ Donations — Glucofree is free. If it helps you, you can make a voluntary donation to support its development. No extras or support in return.</b><br>
+<b>☕ Donaciones — Glucofree es gratis. Si te sirve, puedes hacer una donación voluntaria para apoyar su desarrollo. No da extras ni soporte.</b></p>
 
 ![Glucofree](docs/panel.png)
 
