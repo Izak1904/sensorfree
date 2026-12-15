@@ -15,15 +15,22 @@ object Sources {
     const val LIBRE = "libre"
     const val DEXCOM = "dexcom"
     const val NIGHTSCOUT = "nightscout"
+    const val XDRIP = "xdrip"
+    const val JUGGLUCO = "juggluco"
+    const val TIDEPOOL = "tidepool"
+    /** Fuentes que se leen del mismo teléfono y no necesitan cuenta. */
+    fun isLocal(source: String) = source == XDRIP || source == JUGGLUCO
 
     /** Null si falta algo para conectar (cuenta o contraseña). */
     fun create(prefs: Prefs): GlucoseSource? {
         if (prefs.demo) return DemoSource()
+        if (prefs.source == XDRIP || prefs.source == JUGGLUCO) return LocalSource(prefs.source == JUGGLUCO)
         val account = prefs.email
         if (account.isEmpty()) return null
         val password = prefs.password
         return when (prefs.source) {
             NIGHTSCOUT -> NightscoutSource(account, password)
+            TIDEPOOL -> if (password.isEmpty()) null else TidepoolSource(account, password)
             DEXCOM -> if (password.isEmpty()) null else DexcomShare(account, password, prefs.dexcomOutsideUs)
             else -> if (password.isEmpty()) null else LibreLinkUp(account, password)
         }
@@ -192,6 +199,108 @@ class DexcomShare(private val user: String, private val password: String, privat
             if (list.isEmpty()) throw LluError(L.t("Dexcom todavía no tiene lecturas recientes.", "Dexcom has no recent readings yet."))
             list.sortBy { it.timeMs }
             return Snapshot(list.last(), list)
+        }
+    }
+}
+
+/**
+ * xDrip+ y Juggluco publican las lecturas en el propio teléfono (servidor web local, puerto 17580).
+ * No hay cuenta ni internet: la app solo pregunta a 127.0.0.1.
+ */
+class LocalSource(private val juggluco: Boolean) : GlucoseSource {
+    override fun fetch(): Snapshot {
+        val paths = if (juggluco) listOf("/api/v1/entries/sgv.json?count=288", "/sgv.json?count=288")
+        else listOf("/sgv.json?count=288", "/api/v1/entries/sgv.json?count=288")
+        var last: Exception? = null
+        for (path in paths) {
+            try {
+                val (code, body) = httpCall("http://127.0.0.1:17580$path", headers = mapOf("Accept" to "application/json"))
+                if (code in 200..299) return NightscoutSource.parse(body)
+            } catch (e: LluError) {
+                last = e
+            } catch (e: java.io.IOException) {
+                last = e
+            }
+        }
+        val app = if (juggluco) "Juggluco" else "xDrip+"
+        throw (last as? LluError) ?: LluError(
+            L.t("No encuentro $app en este teléfono. Ábrelo y activa su servidor web (puerto 17580).",
+                "Cannot reach $app on this phone. Open it and turn on its web server (port 17580)."), 120_000
+        )
+    }
+}
+
+/** Tidepool: reúne datos de bombas y sensores de varias marcas. Los datos llegan con retraso. */
+class TidepoolSource(private val email: String, private val password: String) : GlucoseSource {
+    private var token: String? = null
+    private var userId: String? = null
+
+    private fun login() {
+        val basic = android.util.Base64.encodeToString("$email:$password".toByteArray(), android.util.Base64.NO_WRAP)
+        val c = URL("https://api.tidepool.org/auth/login").openConnection() as HttpURLConnection
+        try {
+            c.requestMethod = "POST"
+            c.connectTimeout = 20_000
+            c.readTimeout = 20_000
+            c.setRequestProperty("Authorization", "Basic $basic")
+            c.doOutput = true
+            c.outputStream.use { }
+            val code = c.responseCode
+            if (code == 401 || code == 403)
+                throw LluError(L.t("Correo o contraseña de Tidepool incorrectos.", "Wrong Tidepool email or password."), 3_600_000)
+            if (code !in 200..299) throw LluError(L.t("Tidepool respondió $code.", "Tidepool answered $code."), 300_000)
+            token = c.getHeaderField("x-tidepool-session-token")
+            val body = c.inputStream.bufferedReader().use { it.readText() }
+            userId = runCatching { JSONObject(body).getString("userid") }.getOrNull()
+            if (token.isNullOrEmpty() || userId.isNullOrEmpty())
+                throw LluError(L.t("Tidepool no devolvió una sesión válida.", "Tidepool did not return a valid session."), 900_000)
+        } finally {
+            c.disconnect()
+        }
+    }
+
+    override fun fetch(): Snapshot {
+        for (attempt in 0..1) {
+            if (token == null) login()
+            val now = Instant.now()
+            val url = "https://api.tidepool.org/data/$userId?type=cbg&startDate=${now.minusSeconds(86_400)}&endDate=$now"
+            val (code, body) = httpCall(url, headers = mapOf("x-tidepool-session-token" to token!!, "Accept" to "application/json"))
+            if (code == 401 && attempt == 0) { token = null; continue }
+            if (code !in 200..299) throw LluError(L.t("Tidepool respondió $code.", "Tidepool answered $code."), 300_000)
+            return parse(body)
+        }
+        throw LluError(L.t("Tidepool no respondió.", "Tidepool did not answer."))
+    }
+
+    companion object {
+        fun parse(json: String): Snapshot {
+            val array = try { JSONArray(json) } catch (e: JSONException) {
+                throw LluError(L.t("Tidepool no devolvió datos válidos.", "Tidepool did not return valid data."))
+            }
+            val list = mutableListOf<Reading>()
+            for (i in 0 until array.length()) {
+                val e = array.optJSONObject(i) ?: continue
+                val value = e.optDouble("value", 0.0)
+                if (value <= 0.0) continue
+                // Tidepool guarda siempre mmol/L.
+                val mgdl = if (e.optString("units", "mmol/L") == "mg/dL") value else value * 18.01559
+                val time = runCatching { Instant.parse(e.getString("time")).toEpochMilli() }.getOrNull() ?: continue
+                list.add(Reading(Math.round(mgdl).toInt(), time, 0))
+            }
+            if (list.isEmpty()) throw LluError(L.t("Tidepool no tiene lecturas del último día.", "Tidepool has no readings from the last day."))
+            list.sortBy { it.timeMs }
+            // Sin flecha propia: se calcula con la variación de los últimos 15 min.
+            val last = list.last()
+            val before = list.lastOrNull { last.timeMs - it.timeMs >= 10 * 60_000 }
+            val trend = if (before == null) 0 else when (val d = (last.mgdl - before.mgdl) * 15.0 / ((last.timeMs - before.timeMs) / 60_000.0)) {
+                in Double.NEGATIVE_INFINITY..-45.0 -> 1
+                in -45.0..-15.0 -> 2
+                in -15.0..15.0 -> 3
+                in 15.0..45.0 -> 4
+                else -> 5
+            }
+            val fixed = list.dropLast(1) + Reading(last.mgdl, last.timeMs, trend)
+            return Snapshot(fixed.last(), fixed)
         }
     }
 }

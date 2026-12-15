@@ -28,7 +28,17 @@ class SettingsActivity : Activity() {
         header.addView(text(L.t("Configuración", "Settings"), 21f, bold = true).apply { setPadding(dp(14), 0, 0, 0) })
         column.addView(header)
 
-        var card = column.card(L.t("Fuente de datos", "Data source"))
+        var card = column.card(L.t("Pestañas", "Tabs"))
+        val glucoseTab = card.let { c -> Switch(this).apply { text = L.t("Glucosa", "Glucose"); isChecked = prefs.glucoseOn; textSize = 15f; setPadding(0, dp(12), 0, dp(12)); c.addView(this, LinearLayout.LayoutParams(-1, -2)) } }
+        val metricSwitches = Vital.values().associateWith { m ->
+            Switch(this).apply { text = m.title; isChecked = m in prefs.metrics; textSize = 15f; setPadding(0, dp(12), 0, dp(12)); card.addView(this, LinearLayout.LayoutParams(-1, -2)) }
+        }
+        card.addView(text(L.t(
+            "Cada medición activada aparece como una pestaña en la pantalla principal. Se leen de Health Connect, con tu permiso.",
+            "Each measurement you turn on appears as a tab on the main screen. They are read from Health Connect, with your permission."
+        ), 12f, MUTED).apply { setPadding(0, dp(4), 0, 0) })
+
+        card = column.card(L.t("Fuente de datos", "Data source"))
         val labels = mutableMapOf<EditText, android.widget.TextView>()
         fun <T : View> add(view: T, into: LinearLayout = card): T {
             into.addView(view, LinearLayout.LayoutParams(-1, -2))
@@ -65,27 +75,37 @@ class SettingsActivity : Activity() {
         fun button(title: String, primary: Boolean = false, click: () -> Unit) =
             column.addView(pill(title, primary, click), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
-        val sources = listOf(Sources.LIBRE, Sources.DEXCOM, Sources.NIGHTSCOUT)
+        val sources = listOf(Sources.LIBRE, Sources.DEXCOM, Sources.NIGHTSCOUT, Sources.XDRIP, Sources.JUGGLUCO, Sources.TIDEPOOL)
         var source = sources.indexOf(prefs.source).coerceAtLeast(0)
         var refresh = {}
         val sourceButtons = mutableListOf<Button>()
-        for ((n, name) in listOf("Libre", "Dexcom", "Nightscout").withIndex()) sourceButtons.add(pill(name, n == source) {
+        for ((n, name) in listOf("Libre", "Dexcom", "Nightscout", "xDrip+", "Juggluco", "Tidepool").withIndex()) sourceButtons.add(pill(name, n == source) {
             source = n
             sourceButtons.forEachIndexed { index, it -> it.highlight(index == n) }
             refresh()
         })
-        card.row(*sourceButtons.toTypedArray())
+        card.row(*sourceButtons.take(3).toTypedArray())
+        card.row(*sourceButtons.drop(3).toTypedArray())
+        val localInfo = add(text(L.t(
+            "Se lee del mismo teléfono, sin cuenta ni internet. Abre la app y activa su servidor web (puerto 17580).",
+            "Read from this same phone, no account or internet. Open the app and turn on its web server (port 17580)."
+        ), 13f, MUTED).apply { setPadding(dp(2), dp(10), 0, dp(4)) })
         val email = field(L.t("Correo", "Email"), prefs.email, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         val password = field(L.t("Contraseña", "Password"), "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         if (prefs.hasPassword) password.hint = L.t("(guardada)", "(saved)")
         val region = check(L.t("Dexcom fuera de EE. UU.", "Dexcom outside the US"), prefs.dexcomOutsideUs)
         refresh = {
+            val local = Sources.isLocal(sources[source])
+            localInfo.visibility = if (local) View.VISIBLE else View.GONE
+            for (f in listOf(email, password)) { f.visibility = if (local) View.GONE else View.VISIBLE; labels[f]!!.visibility = f.visibility }
             labels[email]!!.text = when (source) {
+                5 -> L.t("Correo de Tidepool", "Tidepool email")
                 1 -> L.t("Usuario de Dexcom Share", "Dexcom Share username")
                 2 -> L.t("Dirección de Nightscout (https://…)", "Nightscout address (https://…)")
                 else -> L.t("Correo de LibreLinkUp", "LibreLinkUp email")
             }
             labels[password]!!.text = when (source) {
+                5 -> L.t("Contraseña de Tidepool", "Tidepool password")
                 1 -> L.t("Contraseña de Dexcom", "Dexcom password")
                 2 -> L.t("API secret o token (opcional)", "API secret or token (optional)")
                 else -> L.t("Contraseña", "Password")
@@ -133,6 +153,8 @@ class SettingsActivity : Activity() {
                 return@button
             }
             prefs.limits = new
+            prefs.glucoseOn = glucoseTab.isChecked
+            prefs.metrics = metricSwitches.filter { it.value.isChecked }.keys
             prefs.repeatMinutes = (repeat.text.toString().toIntOrNull() ?: 15).coerceIn(5, 120)
             prefs.source = sources[source]
             prefs.dexcomOutsideUs = region.isChecked
@@ -153,8 +175,8 @@ class SettingsActivity : Activity() {
             val languageChanged = prefs.language != languages[chosen]
             prefs.language = languages[chosen]
             L.set(prefs.language)
-            prefs.running = true
-            GlucoseService.start(this, GlucoseService.ACTION_RELOAD)
+            prefs.running = prefs.glucoseOn
+            if (prefs.glucoseOn) GlucoseService.start(this, GlucoseService.ACTION_RELOAD) else GlucoseService.start(this, GlucoseService.ACTION_STOP)
             toast(L.t("Guardado", "Saved"))
             if (languageChanged) recreate() else permissions.requestMissing()
         }

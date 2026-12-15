@@ -114,4 +114,55 @@ class CoreTest {
         assertFalse(policy.shouldAlert(Level.LOW, 15, now + 40 * 60_000))
         assertTrue(policy.shouldAlert(Level.URGENT_LOW, 15, now + 41 * 60_000))
     }
+
+    @Test fun tidepoolConvertsMmolAndComputesTrend() {
+        // 5,5 mmol/L son 99 mg/dL; 7,2 mmol/L son 130 mg/dL, 15 minutos después: sube.
+        val snap = TidepoolSource.parse("""[{"type":"cbg","value":5.5,"units":"mmol/L","time":"2026-12-15T10:00:00.000Z"},
+            {"type":"cbg","value":7.2,"units":"mmol/L","time":"2026-12-15T10:15:00.000Z"}]""")
+        assertEquals(130, snap.current.mgdl)
+        assertEquals(99, snap.history.first().mgdl)
+        assertEquals(4, snap.current.trend) // +31 mg/dL en 15 min: sube 45°
+        assertEquals(java.time.Instant.parse("2026-12-15T10:15:00Z").toEpochMilli(), snap.current.timeMs)
+    }
+
+    @Test fun tidepoolEmptyIsAnError() {
+        try { TidepoolSource.parse("[]"); throw AssertionError("debía fallar") } catch (e: LluError) { }
+    }
+
+    @Test fun localSourcesNeedNoAccount() {
+        assertTrue(Sources.isLocal(Sources.XDRIP))
+        assertTrue(Sources.isLocal(Sources.JUGGLUCO))
+        assertFalse(Sources.isLocal(Sources.TIDEPOOL))
+    }
+
+    @Test fun vitalFormatting() {
+        assertEquals("72", Vital.HEART.format(72.4))
+        assertEquals("36.6", Vital.TEMPERATURE.format(36.55).replace(',', '.')) // la coma depende del idioma del equipo
+        assertEquals("120/80", Vital.PRESSURE.format(Sample(0, 120.2, 79.8)))
+        assertEquals("97", Vital.OXYGEN.format(97.0))
+        assertEquals(Vital.WEIGHT, Vital.byId("weight"))
+    }
+
+    @Test fun vitalSummaryAndDownsample() {
+        val list = (0 until 1000).map { Sample(it * 60_000L, 60.0 + it % 40) }
+        val s = Metrics.summary(list)!!
+        assertEquals(60.0, s.min, 0.0)
+        assertEquals(99.0, s.max, 0.0)
+        val small = Metrics.downsample(list, 100)
+        assertTrue(small.size in 90..100)
+        assertTrue(small.zipWithNext().all { it.first.timeMs < it.second.timeMs })
+        assertEquals(null, Metrics.summary(emptyList()))
+    }
+
+    @Test fun demoVitalsStayInHumanRange() {
+        val now = 1_797_000_000_000L
+        val demo = DemoMetrics()
+        for (v in Vital.values()) {
+            val data = demo.read(v, now - 7 * 86_400_000L, now)
+            assertTrue(v.id, data.isNotEmpty())
+            assertTrue(v.id, data.all { it.timeMs in now - 7 * 86_400_000L..now })
+        }
+        assertTrue(demo.read(Vital.HEART, now - 86_400_000L, now).all { it.a in 40.0..120.0 })
+        assertTrue(demo.read(Vital.OXYGEN, now - 86_400_000L, now).all { it.a in 90.0..100.0 })
+    }
 }

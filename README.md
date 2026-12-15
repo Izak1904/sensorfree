@@ -36,6 +36,10 @@ In *Settings → Data source* choose:
 - **Libre** — FreeStyle Libre through LibreLinkUp (steps below).
 - **Dexcom** — Dexcom Share: use the username and password of the account that has *Share* turned on (add a follower, it can be yourself). Tick *outside the US* if you are not in the United States.
 - **Nightscout** — your own Nightscout server: its address and, if it is protected, the API secret or an access token. Nightscout also receives data from Libre, Dexcom, Medtronic and other systems.
+- **xDrip+ / Juggluco** (Android) — read from the same phone, no account or internet: open the app and turn on its web server (port 17580).
+- **Tidepool** — your Tidepool email and password (data arrives with a delay).
+
+**Other measurements (Android).** In *Settings → Tabs* you can turn on heart rate, blood pressure, blood oxygen, temperature and weight. Each active one becomes a tab, shown in parallel with glucose. They are read from Health Connect (what your watch or devices write), only with your permission; SensorFree just displays them and raises no medical alerts.
 
 Dexcom Share and LibreLinkUp are unofficial interfaces and can change or stop working at any time. More sensors will follow.
 
@@ -98,6 +102,10 @@ En *Configuración → Fuente de datos* elige:
 - **Libre** — FreeStyle Libre mediante LibreLinkUp (pasos abajo).
 - **Dexcom** — Dexcom Share: usa el usuario y la contraseña de la cuenta que tenga *Share* activado (añade un seguidor, puede ser tú). Marca *fuera de EE. UU.* si no estás en Estados Unidos.
 - **Nightscout** — tu propio servidor Nightscout: su dirección y, si está protegido, el API secret o un token de acceso. Nightscout también recibe datos de Libre, Dexcom, Medtronic y otros sistemas.
+- **xDrip+ / Juggluco** (Android) — se leen del mismo teléfono, sin cuenta ni internet: abre la app y activa su servidor web (puerto 17580).
+- **Tidepool** — tu correo y contraseña de Tidepool (los datos llegan con retraso).
+
+**Otras mediciones (Android).** En *Configuración → Pestañas* puedes activar pulso, presión arterial, oxígeno en sangre, temperatura y peso. Cada una activa es una pestaña, en paralelo con la glucosa. Se leen de Health Connect (lo que escriben tu reloj o tus aparatos), solo con tu permiso; SensorFree las muestra y no da alertas médicas.
 
 Dexcom Share y LibreLinkUp son interfaces no oficiales y pueden cambiar o dejar de funcionar en cualquier momento. Vendrán más sensores.
 

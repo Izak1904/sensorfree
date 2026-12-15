@@ -19,6 +19,7 @@ import android.widget.Toast
 
 private const val NOTIFICATIONS = 1
 private const val EXPORT = 2
+private const val HEALTH = 3
 const val EXTRA_UPDATE = "update"
 
 /** Lectura actual, gráfica y estadísticas. La configuración está en el menú. */
@@ -33,11 +34,19 @@ class MainActivity : Activity() {
     private lateinit var graph: GraphView
     private lateinit var stats: StatsSection
     private var language = ""
+    private val tabBar by lazy { LinearLayout(this).apply { setPadding(0, 0, 0, dp(10)) } }
+    private val glucoseBox by lazy { LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } }
+    private val metricsBox by lazy { LinearLayout(this).apply { orientation = LinearLayout.VERTICAL } }
+    private val metricTabs = mutableMapOf<Vital, MetricTab>()
+    private var tab = "glucose"
+    private var tabsKey = ""
+    private var metricRefreshAt = 0L
 
     private val refresh = object : Runnable {
         override fun run() {
             showState()
             stats.refresh()
+            if (tab != "glucose" && System.currentTimeMillis() >= metricRefreshAt) { metricTabs[Vital.byId(tab)]?.load(); metricRefreshAt = System.currentTimeMillis() + 60_000 }
             handler.postDelayed(this, 2000)
         }
     }
@@ -58,8 +67,11 @@ class MainActivity : Activity() {
         menu = pill(L.t("☰ Menú", "☰ Menu")) { showMenu(menu) }
         top.addView(menu, LinearLayout.LayoutParams(-2, -2))
         column.addView(top, LinearLayout.LayoutParams(-1, -2))
+        column.addView(android.widget.HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(tabBar) }, LinearLayout.LayoutParams(-1, -2))
+        column.addView(glucoseBox, LinearLayout.LayoutParams(-1, -2))
+        column.addView(metricsBox, LinearLayout.LayoutParams(-1, -2))
 
-        val reading = column.card()
+        val reading = glucoseBox.card()
         value = text("", 76f, bold = true)
         status = text("", 15f, DARK, true).apply { setPadding(dp(14), dp(5), dp(14), dp(5)) }
         detail = text("", 14f, MUTED).apply { setPadding(0, dp(8), 0, 0) }
@@ -69,7 +81,7 @@ class MainActivity : Activity() {
         reading.addView(detail)
         reading.addView(setup, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
-        val chart = column.card(L.t("Glucosa", "Glucose"))
+        val chart = glucoseBox.card(L.t("Glucosa", "Glucose"))
         graph = GraphView(this)
         chart.addView(graph, LinearLayout.LayoutParams(-1, dp(220)))
         chart.row(pill("◀") { graph.scroll(1) }, pill(L.t("Ahora", "Now")) { graph.toNow() }, pill("▶") { graph.scroll(-1) })
@@ -81,12 +93,13 @@ class MainActivity : Activity() {
         chart.row(*spans.toTypedArray())
         chart.addView(text(L.t("Desliza el dedo por la gráfica para ver cada lectura.", "Slide your finger on the graph to see each reading."), 12f, MUTED).apply { setPadding(0, dp(8), 0, 0) })
 
-        column.addView(text(L.t("Estadísticas y análisis", "Statistics and analysis"), 19f, bold = true).apply { setPadding(dp(4), dp(6), 0, dp(8)) })
-        stats.addTo(column)
-        column.addView(pill(L.t("Exportar CSV", "Export CSV")) { export() }, LinearLayout.LayoutParams(-1, -2))
+        glucoseBox.addView(text(L.t("Estadísticas y análisis", "Statistics and analysis"), 19f, bold = true).apply { setPadding(dp(4), dp(6), 0, dp(8)) })
+        stats.addTo(glucoseBox)
+        glucoseBox.addView(pill(L.t("Exportar CSV", "Export CSV")) { export() }, LinearLayout.LayoutParams(-1, -2))
         column.addView(pill(L.t("☕ Donaciones", "☕ Donations"), true) { donate() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         column.addView(text(L.t("SensorFree no es una aplicación médica. La usas bajo tu propia responsabilidad y riesgo.", "SensorFree is not a medical app. You use it at your own risk and responsibility."), 12f, MUTED).apply { setPadding(dp(4), dp(10), dp(4), 0) })
         show(column)
+        buildTabs()
 
         if (prefs.acceptedTerms < L.TERMS_VERSION) showTerms(true)
         else {
@@ -94,6 +107,43 @@ class MainActivity : Activity() {
             if (!prefs.askedPermissions) askFirstPermissions() else requestNotifications()
             if (prefs.checkUpdates && savedInstanceState == null) checkUpdate(false)
         }
+    }
+
+    /** Las pestañas aparecen solo para lo que está activado en la configuración. */
+    private fun buildTabs() {
+        val tabs = (if (prefs.glucoseOn) listOf("glucose") else emptyList()) + prefs.metrics.map { it.id }
+        val key = tabs.joinToString(",")
+        if (tab !in tabs) tab = tabs.firstOrNull() ?: "glucose"
+        if (key != tabsKey) {
+            tabsKey = key
+            tabBar.removeAllViews()
+            if (tabs.size > 1) for (id in tabs) {
+                val name = if (id == "glucose") L.t("Glucosa", "Glucose") else Vital.byId(id)!!.title
+                tabBar.addView(pill(name, id == tab) { tab = id; buildTabs(); onTab() }, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(6) })
+            }
+        } else for (i in 0 until tabBar.childCount) (tabBar.getChildAt(i) as Button).highlight(tabs[i] == tab)
+        glucoseBox.visibility = if (tab == "glucose") View.VISIBLE else View.GONE
+        metricsBox.visibility = if (tab == "glucose") View.GONE else View.VISIBLE
+        setup.visibility = if (setup.visibility == View.VISIBLE && !prefs.glucoseOn) View.GONE else setup.visibility
+    }
+
+    private fun onTab() {
+        val metric = Vital.byId(tab) ?: return
+        metricsBox.removeAllViews()
+        val t = metricTabs.getOrPut(metric) { MetricTab(this, prefs, metric) }
+        (t.view.parent as? LinearLayout)?.removeView(t.view)
+        metricsBox.addView(t.view)
+        t.load()
+        metricRefreshAt = System.currentTimeMillis() + 60_000
+    }
+
+    fun requestHealth(metrics: Set<Vital>) {
+        val wanted = HealthConnectMetrics.permissions(metrics)
+        // Desde Android 14 son permisos normales; antes los pide la app Health Connect.
+        if (Build.VERSION.SDK_INT >= 34) requestPermissions(wanted.toTypedArray(), HEALTH)
+        else startActivityForResult(
+            androidx.health.connect.client.PermissionController.createRequestPermissionResultContract().createIntent(this, wanted), HEALTH
+        )
     }
 
     private fun showMenu(anchor: View) {
@@ -125,6 +175,7 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode == HEALTH) { metricTabs.values.forEach { it.load() }; return }
         val uri = data?.data ?: return
         if (requestCode != EXPORT || resultCode != RESULT_OK) return
         val csv = State.history(this, prefs).csv(System.currentTimeMillis() - stats.days * HistoryStore.DAY_MS)
@@ -147,6 +198,7 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == HEALTH) { metricTabs.values.forEach { it.load() }; return }
         // Una lista vacía significa que el diálogo se interrumpió; se vuelve a pedir en la próxima apertura.
         if (requestCode == NOTIFICATIONS && grantResults.isNotEmpty() && !prefs.askedPermissions) explainPermissions()
     }
@@ -295,6 +347,8 @@ class MainActivity : Activity() {
             recreate()
             return
         }
+        buildTabs()
+        if (tab != "glucose") onTab()
         stats.refresh(true)
         handler.post(refresh)
         permissions.onResume()

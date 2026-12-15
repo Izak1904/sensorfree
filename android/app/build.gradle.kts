@@ -15,7 +15,7 @@ val (major, minor, patch) = appVersion.split(".").map(String::toInt)
 
 android {
     namespace = "com.sensorfree"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.sensorfree"
         minSdk = 26
@@ -40,6 +40,8 @@ android {
 }
 
 dependencies {
+    implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

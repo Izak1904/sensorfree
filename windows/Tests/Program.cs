@@ -104,6 +104,23 @@ Check("fuente: Nightscout sin secreto vale", Sources.Create(new Settings { Sourc
 Check("fuente: Dexcom pide contraseña", Sources.Create(new Settings { Source = Sources.Dexcom, Email = "u" }, "") is null && Sources.Create(new Settings { Source = Sources.Dexcom, Email = "u" }, "p") is DexcomShareClient);
 Check("historial separado por fuente", new Settings { Email = "x" }.HistoryKey == "x" && new Settings { Source = Sources.Dexcom, Email = "x" }.HistoryKey == "dexcom:x");
 
+// Tidepool: inicia sesión con Basic, guarda el token, lee cbg en mmol/L y calcula la flecha.
+var tpSeen = new List<string>();
+int tpLogins = 0;
+var tpTime = DateTime.UtcNow;
+string tpJson = $$"""[{"value":5.5,"units":"mmol/L","time":"{{tpTime.AddMinutes(-15):O}}"},{"value":7.2,"units":"mmol/L","time":"{{tpTime:O}}"}]""";
+var tp = new TidepoolClient("a@b.c", "pw", new TidepoolFake(tpSeen, () => tpLogins++, tpJson, false));
+var tpSnap = await tp.FetchAsync();
+Check("tidepool: convierte mmol/L a mg/dL", tpSnap.Current.Mgdl == 130 && tpSnap.History[0].Mgdl == 99);
+Check("tidepool: flecha sube 45° (+31 en 15 min)", tpSnap.Current.Trend == 4);
+Check("tidepool: login Basic y token en la consulta", tpSeen[0].StartsWith("Basic ") && tpSeen[1] == "tok-1" && tpLogins == 1);
+Check("tidepool: usa el userid en la ruta", tpSeen[2].Contains("/data/uid-1?type=cbg"));
+await tp.FetchAsync();
+Check("tidepool: reutiliza la sesión", tpLogins == 1);
+Check("tidepool: contraseña incorrecta", await Fails(new TidepoolClient("a@b.c", "bad", new TidepoolFake(new(), () => 0, tpJson, true))));
+Check("tidepool: sin lecturas", await Fails(new TidepoolClient("a@b.c", "pw", new TidepoolFake(new(), () => 0, "[]", false))));
+Check("fuente: Tidepool pide contraseña", Sources.Create(new Settings { Source = Sources.Tidepool, Email = "u" }, "") is null && Sources.Create(new Settings { Source = Sources.Tidepool, Email = "u" }, "p") is TidepoolClient);
+
 await client.FetchAsync();
 Check("reutiliza el token", fake.Logins == 2);
 
@@ -213,5 +230,24 @@ sealed class Route(Func<HttpRequestMessage, string, (HttpStatusCode Code, string
     {
         var (code, body) = answer(request, "");
         return Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body) });
+    }
+}
+
+sealed class TidepoolFake(List<string> seen, Func<int> onLogin, string data, bool reject) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        if (request.RequestUri!.AbsolutePath == "/auth/login")
+        {
+            seen.Add(request.Headers.Authorization!.ToString());
+            if (reject) return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized));
+            var n = onLogin() + 1;
+            var res = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("{\"userid\":\"uid-1\"}") };
+            res.Headers.Add("x-tidepool-session-token", $"tok-{n}");
+            return Task.FromResult(res);
+        }
+        seen.Add(request.Headers.GetValues("x-tidepool-session-token").First());
+        seen.Add(request.RequestUri.AbsolutePath + request.RequestUri.Query);
+        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(data) });
     }
 }

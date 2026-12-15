@@ -10,7 +10,7 @@ namespace SensorFree;
 /// <summary>Elige de dónde se leen los datos: LibreLinkUp, Dexcom Share o Nightscout.</summary>
 public static class Sources
 {
-    public const string Libre = "libre", Dexcom = "dexcom", Nightscout = "nightscout";
+    public const string Libre = "libre", Dexcom = "dexcom", Nightscout = "nightscout", Tidepool = "tidepool";
 
     /// <summary>Null si falta algo para conectar (cuenta o contraseña).</summary>
     public static IGlucoseSource? Create(Settings s, string password, HttpMessageHandler? handler = null)
@@ -20,6 +20,7 @@ public static class Sources
         return s.Source switch
         {
             Nightscout => new NightscoutClient(s.Email, password, handler),
+            Tidepool => password.Length == 0 ? null : new TidepoolClient(s.Email, password, handler),
             Dexcom => password.Length == 0 ? null : new DexcomShareClient(s.Email, password, s.DexcomOutsideUs, handler),
             _ => password.Length == 0 ? null : new LibreLinkUpClient(s.Email, password, s.ApiVersion, handler),
         };
@@ -190,5 +191,79 @@ public sealed class DexcomShareClient(string user, string password, bool outside
         if (list.Count == 0) throw new LluException(L.t("Dexcom todavía no tiene lecturas recientes.", "Dexcom has no recent readings yet."));
         list.Sort((a, b) => a.TimeUtc.CompareTo(b.TimeUtc));
         return new Snapshot(list[^1], list, "Dexcom");
+    }
+}
+
+/// <summary>Tidepool: reúne datos de bombas y sensores de varias marcas. Los datos llegan con retraso.</summary>
+public sealed class TidepoolClient(string email, string password, HttpMessageHandler? handler = null) : IGlucoseSource
+{
+    readonly HttpClient _http = Sources.NewClient(handler);
+    string? _token, _userId;
+
+    async Task LoginAsync(CancellationToken ct)
+    {
+        _token = _userId = null;
+        using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.tidepool.org/auth/login");
+        req.Headers.Authorization = new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{email}:{password}")));
+        req.Content = new StringContent("");
+        using var res = await _http.SendAsync(req, ct);
+        if (res.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+            throw new LluException(L.t("Correo o contraseña de Tidepool incorrectos.", "Wrong Tidepool email or password."), TimeSpan.FromHours(1));
+        if (!res.IsSuccessStatusCode)
+            throw new LluException(L.t($"Tidepool respondió {(int)res.StatusCode}.", $"Tidepool answered {(int)res.StatusCode}."), TimeSpan.FromMinutes(5));
+        var token = res.Headers.TryGetValues("x-tidepool-session-token", out var v) ? v.FirstOrDefault() : null;
+        string? id = null;
+        try { id = JsonDocument.Parse(await res.Content.ReadAsStringAsync(ct)).RootElement.GetProperty("userid").GetString(); } catch { }
+        if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(id))
+            throw new LluException(L.t("Tidepool no devolvió una sesión válida.", "Tidepool did not return a valid session."), TimeSpan.FromMinutes(15));
+        _token = token;
+        _userId = id;
+    }
+
+    public async Task<Snapshot> FetchAsync(CancellationToken ct = default)
+    {
+        for (int attempt = 0; ; attempt++)
+        {
+            if (_token is null) await LoginAsync(ct);
+            var now = DateTime.UtcNow;
+            string Iso(DateTime t) => t.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture);
+            using var req = new HttpRequestMessage(HttpMethod.Get, $"https://api.tidepool.org/data/{_userId}?type=cbg&startDate={Iso(now.AddDays(-1))}&endDate={Iso(now)}");
+            req.Headers.Add("x-tidepool-session-token", _token);
+            using var res = await _http.SendAsync(req, ct);
+            if (res.StatusCode == HttpStatusCode.Unauthorized && attempt == 0) { _token = null; continue; }
+            if (!res.IsSuccessStatusCode)
+                throw new LluException(L.t($"Tidepool respondió {(int)res.StatusCode}.", $"Tidepool answered {(int)res.StatusCode}."), TimeSpan.FromMinutes(5));
+            return Parse(await res.Content.ReadAsStringAsync(ct));
+        }
+    }
+
+    public static Snapshot Parse(string json)
+    {
+        JsonElement root;
+        try { root = JsonDocument.Parse(json).RootElement; }
+        catch (JsonException) { throw new LluException(L.t("Tidepool no devolvió datos válidos.", "Tidepool did not return valid data.")); }
+        var list = new List<Reading>();
+        if (root.ValueKind == JsonValueKind.Array)
+            foreach (var e in root.EnumerateArray())
+            {
+                if (e.ValueKind != JsonValueKind.Object || !e.TryGetProperty("value", out var v) || !v.TryGetDouble(out var value) || value <= 0) continue;
+                // Tidepool guarda siempre mmol/L.
+                var mgdl = e.TryGetProperty("units", out var u) && u.GetString() == "mg/dL" ? value : value * 18.01559;
+                if (!e.TryGetProperty("time", out var t) || !DateTimeOffset.TryParse(t.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time)) continue;
+                list.Add(new Reading((int)Math.Round(mgdl), time.UtcDateTime));
+            }
+        if (list.Count == 0) throw new LluException(L.t("Tidepool no tiene lecturas del último día.", "Tidepool has no readings from the last day."));
+        list.Sort((a, b) => a.TimeUtc.CompareTo(b.TimeUtc));
+        // Sin flecha propia: se calcula con la variación de los últimos 15 min.
+        var last = list[^1];
+        var before = list.LastOrDefault(r => (last.TimeUtc - r.TimeUtc).TotalMinutes >= 10);
+        int trend = 0;
+        if (before is not null)
+        {
+            var d = (last.Mgdl - before.Mgdl) * 15.0 / (last.TimeUtc - before.TimeUtc).TotalMinutes;
+            trend = d <= -45 ? 1 : d <= -15 ? 2 : d < 15 ? 3 : d < 45 ? 4 : 5;
+        }
+        list[^1] = last with { Trend = trend };
+        return new Snapshot(list[^1], list, "Tidepool");
     }
 }

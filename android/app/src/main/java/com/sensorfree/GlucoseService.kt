@@ -48,7 +48,7 @@ object State {
     /** El historial de la cuenta actual; en modo demostración solo vive en memoria. */
     @Synchronized
     fun history(context: Context, prefs: Prefs): HistoryStore {
-        val key = if (prefs.demo || prefs.email.isEmpty()) "" else
+        val key = if (prefs.demo || (prefs.email.isEmpty() && !Sources.isLocal(prefs.source))) "" else
             java.security.MessageDigest.getInstance("SHA-256").digest(prefs.historyKey.lowercase().toByteArray())
                 .take(6).joinToString("") { "%02x".format(it) }
         store?.let { if (storeKey == key) return it }

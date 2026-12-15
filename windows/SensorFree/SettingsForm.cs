@@ -209,7 +209,7 @@ sealed class SettingsForm : Form
 
         // El orden de creación es el orden del tabulador.
         _cards.Add((new(16, 56, 356, 224), L.t("Fuente de datos", "Data source")));
-        var source = Put(new Segmented(s.Source == Sources.Dexcom ? 1 : s.Source == Sources.Nightscout ? 2 : 0, "Libre", "Dexcom", "Nightscout"), 32, 90, 324, 30, Style.Card);
+        var source = Put(new Segmented(s.Source == Sources.Dexcom ? 1 : s.Source == Sources.Nightscout ? 2 : s.Source == Sources.Tidepool ? 3 : 0, "Libre", "Dexcom", "Nightscout", "Tidepool"), 32, 90, 324, 30, Style.Card);
         var email = Field("", s.Email, 32, 128, 324);
         int emailLabel = _labels.Count - 1;
         var password = Field("", "", 32, 186, 324);
@@ -227,12 +227,14 @@ sealed class SettingsForm : Form
             {
                 1 => L.t("Usuario de Dexcom Share", "Dexcom Share username"),
                 2 => L.t("Dirección de Nightscout (https://…)", "Nightscout address (https://…)"),
+                3 => L.t("Correo de Tidepool", "Tidepool email"),
                 _ => L.t("Correo de LibreLinkUp", "LibreLinkUp email"),
             });
             _labels[passwordLabel] = (_labels[passwordLabel].At, n switch
             {
                 1 => L.t("Contraseña de Dexcom", "Dexcom password"),
                 2 => L.t("API secret o token (opcional)", "API secret or token (optional)"),
+                3 => L.t("Contraseña de Tidepool", "Tidepool password"),
                 _ => L.t("Contraseña", "Password"),
             });
             _labels[noteLabel] = (_labels[noteLabel].At, n == 1 ? "" : L.t("Se guarda cifrada en tu equipo.", "Stored encrypted on your computer."));
@@ -297,7 +299,7 @@ sealed class SettingsForm : Form
             s.Language = language.Selected switch { 1 => "es", 2 => "en", _ => "auto" };
             s.CheckUpdates = updates.Checked;
             (s.ChangeAlerts, s.ChangeDelta) = (changes.Checked, vDelta);
-            s.Source = source.Selected switch { 1 => Sources.Dexcom, 2 => Sources.Nightscout, _ => Sources.Libre };
+            s.Source = source.Selected switch { 1 => Sources.Dexcom, 2 => Sources.Nightscout, 3 => Sources.Tidepool, _ => Sources.Libre };
             s.DexcomOutsideUs = region.Checked;
             s.Email = email.Text.Trim();
             if (password.Text.Length > 0) s.SetPassword(password.Text);

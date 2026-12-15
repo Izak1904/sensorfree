@@ -17,8 +17,13 @@ class Prefs(context: Context) {
     var source get() = p.getString("source", Sources.LIBRE)!!; set(v) = p.edit().putString("source", v).apply()
     var dexcomOutsideUs get() = p.getBoolean("dexcomOus", false); set(v) = p.edit().putBoolean("dexcomOus", v).apply()
     /** Clave del historial: no mezcla fuentes distintas con el mismo nombre de cuenta. */
-    val historyKey get() = if (source == Sources.LIBRE) email else "$source:$email"
+    val historyKey get() = if (Sources.isLocal(source)) "$source:local" else if (source == Sources.LIBRE) email else "$source:$email"
     var email get() = p.getString("email", "")!!; set(v) = p.edit().putString("email", v).apply()
+    /** Pestañas activas: las mediciones extra (ids separados por coma) y la glucosa. */
+    var metrics: Set<Vital>
+        get() = p.getString("metrics", "")!!.split(",").mapNotNull { Vital.byId(it) }.toSet()
+        set(v) = p.edit().putString("metrics", v.joinToString(",") { it.id }).apply()
+    var glucoseOn get() = p.getBoolean("glucoseOn", true); set(v) = p.edit().putBoolean("glucoseOn", v).apply()
     var language get() = p.getString("language", "auto")!!; set(v) = p.edit().putString("language", v).apply()
     var acceptedTerms get() = p.getInt("terms", 0); set(v) = p.edit().putInt("terms", v).apply()
     var askedPermissions get() = p.getBoolean("asked", false); set(v) = p.edit().putBoolean("asked", v).apply()

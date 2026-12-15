@@ -2,6 +2,11 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.2.0 — 2026-12-15
+- **Tabs**: besides glucose, you can turn on heart rate, blood pressure, blood oxygen, temperature and weight in Settings → Tabs. Each active one appears as its own tab, in parallel with the others. Android reads them from Health Connect (with your permission); the app only shows them, with no medical alerts. / **Pestañas**: además de la glucosa, puedes activar pulso, presión arterial, oxígeno en sangre, temperatura y peso en Configuración → Pestañas. Cada una activa aparece como su propia pestaña, en paralelo con las demás. Android las lee de Health Connect (con tu permiso); la app solo las muestra, sin alertas médicas.
+- New glucose sources: **xDrip+** and **Juggluco** (read from the same phone, no account, no internet) and **Tidepool** (also on Windows). / Nuevas fuentes de glucosa: **xDrip+** y **Juggluco** (se leen del mismo teléfono, sin cuenta ni internet) y **Tidepool** (también en Windows).
+- The legal notice is updated and shown again once. / El aviso legal se actualiza y se muestra otra vez una vez.
+
 ## 2.1.0 — 2026-12-15
 - New data sources: **Dexcom** (Share) and **Nightscout**, chosen in Settings → Data source. Same graph, statistics and alerts for all. / Nuevas fuentes de datos: **Dexcom** (Share) y **Nightscout**, elegidas en Configuración → Fuente de datos. La misma gráfica, estadísticas y alertas para todas.
 - The legal notice now also mentions Dexcom and Nightscout, so it is shown again once. / El aviso legal ahora menciona también a Dexcom y Nightscout, así que se muestra otra vez una vez.
