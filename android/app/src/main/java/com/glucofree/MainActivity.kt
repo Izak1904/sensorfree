@@ -84,6 +84,7 @@ class MainActivity : Activity() {
         column.addView(text(L.t("Estadísticas y análisis", "Statistics and analysis"), 19f, bold = true).apply { setPadding(dp(4), dp(6), 0, dp(8)) })
         stats.addTo(column)
         column.addView(pill(L.t("Exportar CSV", "Export CSV")) { export() }, LinearLayout.LayoutParams(-1, -2))
+        column.addView(pill(L.t("☕ Apoya el desarrollo", "☕ Support development"), true) { donate() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         column.addView(text(L.t("Glucofree no es una aplicación médica. La usas bajo tu propia responsabilidad y riesgo.", "Glucofree is not a medical app. You use it at your own risk and responsibility."), 12f, MUTED).apply { setPadding(dp(4), dp(10), dp(4), 0) })
         show(column)
 
@@ -106,11 +107,14 @@ class MainActivity : Activity() {
             toast(L.t("Alertas silenciadas 30 min", "Alerts snoozed for 30 min"))
         }
         item(L.t("Exportar CSV", "Export CSV")) { export() }
+        item(L.t("☕ Apoya el desarrollo", "☕ Support development")) { donate() }
         item(L.t("Buscar actualizaciones", "Check for updates")) { checkUpdate(true) }
         item(L.t("Aviso legal", "Legal notice")) { showTerms(false) }
         menu.menu.add("Glucofree ${packageManager.getPackageInfo(packageName, 0).versionName}").isEnabled = false
         menu.show()
     }
+
+    private fun donate() = startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(L.DONATE_URL)))
 
     private fun export() {
         startActivityForResult(

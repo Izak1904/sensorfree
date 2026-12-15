@@ -2,6 +2,8 @@
 
 [English](#english) · [Español](#español)
 
+[![Support me on Ko-fi / Apóyame en Ko-fi](https://img.shields.io/badge/%E2%98%95_Ko--fi-Support%20%2F%20Apoya%20el%20desarrollo-72a4f2)](https://ko-fi.com/M3U52CHAYW)
+
 ![Glucofree](docs/panel.png)
 
 ---

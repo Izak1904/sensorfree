@@ -120,6 +120,7 @@ sealed class TrayApp : ApplicationContext
         menu.Items.Add(startItem);
         menu.Items.Add(L.t("Configuración…", "Settings…"), null, (_, _) => Configure());
         menu.Items.Add(L.t("Buscar actualizaciones", "Check for updates"), null, (_, _) => _ = CheckUpdateAsync(true));
+        menu.Items.Add(L.t("☕ Apoya el desarrollo", "☕ Support development"), null, (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(L.DonateUrl) { UseShellExecute = true }));
         menu.Items.Add(L.t("Aviso legal", "Legal notice"), null, (_, _) => MessageBox.Show(L.Legal, "Glucofree"));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.t("Salir", "Exit"), null, (_, _) => ExitThread());

@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 1.6.0 — 2026-12-15
+- Voluntary “Support development” button (Ko-fi) in the README, the PC window and tray menu, and the phone's main screen and menu. It adds no features or support. / Botón voluntario «Apoya el desarrollo» (Ko-fi) en el README, la ventana y el menú del PC, y la pantalla principal y el menú del teléfono. No da funciones ni soporte.
+
 ## 1.5.1 — 2026-12-14
 - If the connection drops, the app reloads by itself as soon as it comes back (phone and PC). On PC it also retries every 15 seconds while offline. / Si se pierde la señal, la app recarga sola en cuanto vuelve (teléfono y PC). En el PC además reintenta cada 15 segundos mientras no hay conexión.
 
