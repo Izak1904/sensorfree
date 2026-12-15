@@ -165,4 +165,26 @@ class CoreTest {
         assertTrue(demo.read(Vital.HEART, now - 86_400_000L, now).all { it.a in 40.0..120.0 })
         assertTrue(demo.read(Vital.OXYGEN, now - 86_400_000L, now).all { it.a in 90.0..100.0 })
     }
+
+    @Test fun gadgetbridgeTimesAcceptSecondsAndMillis() {
+        assertEquals(1_797_000_000_000L, Gb.toMillis(1_797_000_000L))
+        assertEquals(1_797_000_000_000L, Gb.toMillis(1_797_000_000_000L))
+    }
+
+    @Test fun gadgetbridgeDailyAggregates() {
+        val day = 1_797_000_000_000L
+        val steps = Gb.dailySum(listOf(Sample(day, 100.0), Sample(day + 60_000, 50.0), Sample(day + 2 * 86_400_000L, 30.0)))
+        assertEquals(2, steps.size)
+        assertEquals(150.0, steps[0].a, 0.0)
+        val rest = Gb.dailyLast(listOf(Sample(day, 60.0), Sample(day + 3_600_000, 58.0), Sample(day + 2 * 86_400_000L, 61.0)))
+        assertEquals(58.0, rest[0].a, 0.0)
+        assertEquals(2, rest.size)
+    }
+
+    @Test fun vitalSources() {
+        assertTrue(Vital.STEPS.gbOnly && Vital.HRV.gbOnly && Vital.STRESS.gbOnly && Vital.RESTING.gbOnly)
+        assertTrue(Vital.PRESSURE.hcOnly && Vital.WEIGHT.hcOnly)
+        assertFalse(Vital.HEART.gbOnly || Vital.HEART.hcOnly)
+        assertEquals(Vital.STRESS, Vital.byId("stress"))
+    }
 }

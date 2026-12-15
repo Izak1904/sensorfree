@@ -20,6 +20,7 @@ import android.widget.Toast
 private const val NOTIFICATIONS = 1
 private const val EXPORT = 2
 private const val HEALTH = 3
+private const val GBFILE = 4
 const val EXTRA_UPDATE = "update"
 
 /** Lectura actual, gráfica y estadísticas. La configuración está en el menú. */
@@ -137,6 +138,14 @@ class MainActivity : Activity() {
         metricRefreshAt = System.currentTimeMillis() + 60_000
     }
 
+    /** Pide el archivo que exporta Gadgetbridge y recuerda el permiso de lectura. */
+    fun pickGadgetbridgeFile() {
+        startActivityForResult(
+            Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION), GBFILE
+        )
+    }
+
     fun requestHealth(metrics: Set<Vital>) {
         val wanted = HealthConnectMetrics.permissions(metrics)
         // Desde Android 14 son permisos normales; antes los pide la app Health Connect.
@@ -176,6 +185,15 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == HEALTH) { metricTabs.values.forEach { it.load() }; return }
+        if (requestCode == GBFILE) {
+            val picked = data?.data
+            if (resultCode == RESULT_OK && picked != null) {
+                runCatching { contentResolver.takePersistableUriPermission(picked, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+                prefs.gbFile = picked.toString()
+                metricTabs.values.forEach { it.load() }
+            }
+            return
+        }
         val uri = data?.data ?: return
         if (requestCode != EXPORT || resultCode != RESULT_OK) return
         val csv = State.history(this, prefs).csv(System.currentTimeMillis() - stats.days * HistoryStore.DAY_MS)

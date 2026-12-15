@@ -39,7 +39,7 @@ In *Settings → Data source* choose:
 - **xDrip+ / Juggluco** (Android) — read from the same phone, no account or internet: open the app and turn on its web server (port 17580).
 - **Tidepool** — your Tidepool email and password (data arrives with a delay).
 
-**Other measurements (Android).** In *Settings → Tabs* you can turn on heart rate, blood pressure, blood oxygen, temperature and weight. Each active one becomes a tab, shown in parallel with glucose. They are read from Health Connect (what your watch or devices write), only with your permission; SensorFree just displays them and raises no medical alerts.
+**Other measurements (Android).** In *Settings → Tabs* you can turn on heart rate, blood pressure, blood oxygen, temperature and weight. Each active one becomes a tab, shown in parallel with glucose. **Huawei watch:** Huawei Health does not appear to write to Health Connect, so SensorFree can instead read [Gadgetbridge](https://gadgetbridge.org) (a separate free open-source app that talks to the watch; SensorFree asks you to install it and reads the file it exports). That adds resting heart rate, stress, heart rate variability and steps. Beta, not yet tested with a real watch. They are read from Health Connect (what your watch or devices write), only with your permission; SensorFree just displays them and raises no medical alerts.
 
 **Connectivity is not guaranteed.** Each company (Abbott, Dexcom, Tidepool, Google…) decides how and when it allows access to its data and can change or close it at any time without notice. If they do, SensorFree may show data late or stop working until an update is released. Always keep your sensor's official app.
 
@@ -105,7 +105,7 @@ En *Configuración → Fuente de datos* elige:
 - **xDrip+ / Juggluco** (Android) — se leen del mismo teléfono, sin cuenta ni internet: abre la app y activa su servidor web (puerto 17580).
 - **Tidepool** — tu correo y contraseña de Tidepool (los datos llegan con retraso).
 
-**Otras mediciones (Android).** En *Configuración → Pestañas* puedes activar pulso, presión arterial, oxígeno en sangre, temperatura y peso. Cada una activa es una pestaña, en paralelo con la glucosa. Se leen de Health Connect (lo que escriben tu reloj o tus aparatos), solo con tu permiso; SensorFree las muestra y no da alertas médicas.
+**Otras mediciones (Android).** En *Configuración → Pestañas* puedes activar pulso, presión arterial, oxígeno en sangre, temperatura y peso. Cada una activa es una pestaña, en paralelo con la glucosa. **Reloj Huawei:** Huawei Health no parece escribir en Health Connect, así que SensorFree puede leer [Gadgetbridge](https://gadgetbridge.org) (una app aparte, gratuita y abierta, que habla con el reloj; SensorFree te pide instalarla y lee el archivo que exporta). Eso agrega pulso en reposo, estrés, variabilidad cardíaca y pasos. Beta, aún sin probar con un reloj real. Se leen de Health Connect (lo que escriben tu reloj o tus aparatos), solo con tu permiso; SensorFree las muestra y no da alertas médicas.
 
 **La conectividad no está garantizada.** Cada empresa (Abbott, Dexcom, Tidepool, Google…) decide cómo y cuándo permite el acceso a sus datos y puede cambiarlo o cerrarlo en cualquier momento y sin avisar. Si lo hacen, SensorFree puede mostrar datos con retraso o dejar de funcionar hasta que se publique una actualización. Mantén siempre la app oficial de tu sensor.
 

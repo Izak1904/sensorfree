@@ -2,6 +2,10 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.3.0 — 2026-12-15
+- **Huawei watch via Gadgetbridge (Android)**: Gadgetbridge is a separate free open-source app that connects to the watch. SensorFree asks you to install it and then reads the file it exports. New tabs: resting heart rate, stress, heart rate variability and steps; heart rate, oxygen and temperature can also come from it (Settings → Tabs). Beta: not tested with a real watch. / **Reloj Huawei con Gadgetbridge (Android)**: Gadgetbridge es una app aparte, gratuita y abierta, que se conecta al reloj. SensorFree te pide instalarla y luego lee el archivo que exporta. Pestañas nuevas: pulso en reposo, estrés, variabilidad cardíaca y pasos; pulso, oxígeno y temperatura también pueden venir de ahí (Configuración → Pestañas). Beta: no probado con un reloj real.
+- The legal notice is updated and shown again once. / El aviso legal se actualiza y se muestra otra vez una vez.
+
 ## 2.2.1 — 2026-12-15
 - Legal notice: new clear warning that each company decides its own access methods and may change or close them at any time, so connectivity is not guaranteed. It is shown again once. / Aviso legal: nueva advertencia clara de que cada empresa decide sus métodos de acceso y puede cambiarlos o cerrarlos en cualquier momento, por lo que no se garantiza la conectividad. Se muestra otra vez una vez.
 

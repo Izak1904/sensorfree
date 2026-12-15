@@ -33,10 +33,18 @@ class SettingsActivity : Activity() {
         val metricSwitches = Vital.values().associateWith { m ->
             Switch(this).apply { text = m.title; isChecked = m in prefs.metrics; textSize = 15f; setPadding(0, dp(12), 0, dp(12)); card.addView(this, LinearLayout.LayoutParams(-1, -2)) }
         }
+        card.addView(text(L.t("Pulso, oxígeno y temperatura se leen de:", "Heart rate, oxygen and temperature are read from:"), 12f, MUTED).apply { setPadding(dp(2), dp(8), 0, dp(4)) })
+        var health = if (prefs.healthSource == Prefs.GADGETBRIDGE) 1 else 0
+        val healthButtons = mutableListOf<Button>()
+        for ((n, name) in listOf("Health Connect", L.t("Gadgetbridge (reloj Huawei)", "Gadgetbridge (Huawei watch)")).withIndex()) healthButtons.add(pill(name, n == health) {
+            health = n
+            healthButtons.forEachIndexed { index, it -> it.highlight(index == n) }
+        })
+        card.row(*healthButtons.toTypedArray())
         card.addView(text(L.t(
-            "Cada medición activada aparece como una pestaña en la pantalla principal. Se leen de Health Connect, con tu permiso.",
-            "Each measurement you turn on appears as a tab on the main screen. They are read from Health Connect, with your permission."
-        ), 12f, MUTED).apply { setPadding(0, dp(4), 0, 0) })
+            "Cada medición activada aparece como una pestaña en la pantalla principal. Presión y peso siempre vienen de Health Connect; pulso en reposo, estrés, variabilidad y pasos solo de Gadgetbridge. Con Gadgetbridge, SensorFree te pedirá instalarlo.",
+            "Each measurement you turn on appears as a tab on the main screen. Blood pressure and weight always come from Health Connect; resting heart rate, stress, variability and steps only from Gadgetbridge. With Gadgetbridge, SensorFree will ask you to install it."
+        ), 12f, MUTED).apply { setPadding(0, dp(8), 0, 0) })
 
         card = column.card(L.t("Fuente de datos", "Data source"))
         val labels = mutableMapOf<EditText, android.widget.TextView>()
@@ -155,6 +163,8 @@ class SettingsActivity : Activity() {
             prefs.limits = new
             prefs.glucoseOn = glucoseTab.isChecked
             prefs.metrics = metricSwitches.filter { it.value.isChecked }.keys
+            prefs.healthSource = if (health == 1) Prefs.GADGETBRIDGE else Prefs.HEALTH_CONNECT
+            if (prefs.metrics.any { Metrics.viaGadgetbridge(it, prefs) } && !GadgetbridgeMetrics.installed(this)) askInstallGadgetbridge()
             prefs.repeatMinutes = (repeat.text.toString().toIntOrNull() ?: 15).coerceIn(5, 120)
             prefs.source = sources[source]
             prefs.dexcomOutsideUs = region.isChecked
@@ -187,6 +197,21 @@ class SettingsActivity : Activity() {
         button(L.t("Permitir funcionar en segundo plano", "Allow background activity")) { permissions.askBattery() }
 
         show(column)
+    }
+
+    /** Gadgetbridge es una app aparte: se pide instalarla y se abre su página de descarga. */
+    private fun askInstallGadgetbridge() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(L.t("Falta Gadgetbridge", "Gadgetbridge is missing"))
+            .setMessage(L.t(
+                "Para leer tu reloj, SensorFree usa Gadgetbridge, una app abierta y gratuita que se conecta al reloj. Instálala (se descarga de F-Droid), empareja tu reloj en ella y activa su exportación automática. Luego, en la pestaña, elige el archivo que exporta.",
+                "To read your watch, SensorFree uses Gadgetbridge, a free open-source app that connects to the watch. Install it (downloaded from F-Droid), pair your watch in it and turn on its auto export. Then, in the tab, choose the file it exports."
+            ))
+            .setPositiveButton(L.t("Instalar Gadgetbridge", "Install Gadgetbridge")) { _, _ ->
+                runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(GadgetbridgeMetrics.INSTALL_URL))) }
+            }
+            .setNegativeButton(L.t("Más tarde", "Later"), null)
+            .show()
     }
 
     override fun onResume() {
