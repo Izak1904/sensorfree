@@ -2,7 +2,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
 
-namespace Glucofree;
+namespace SensorFree;
 
 /// <summary>Qué tramo de la gráfica se ve y dónde está el cursor.</summary>
 public sealed class GraphWindow

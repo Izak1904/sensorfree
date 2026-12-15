@@ -3,7 +3,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Text;
 using System.Runtime.InteropServices;
 
-namespace Glucofree;
+namespace SensorFree;
 
 /// <summary>Colores y formas comunes de las ventanas oscuras.</summary>
 static class Style
@@ -157,7 +157,7 @@ sealed class SettingsForm : Form
 
     public SettingsForm(Settings s)
     {
-        Text = L.t("Glucofree - Configuración", "Glucofree - Settings");
+        Text = L.t("SensorFree - Configuración", "SensorFree - Settings");
         Icon = Draw.TrayIcon("G", Level.InRange, 32);
         FormBorderStyle = FormBorderStyle.None;
         AutoScaleMode = AutoScaleMode.None;

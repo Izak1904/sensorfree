@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Glucofree" parent="@android:style/Theme.Material.NoActionBar">
+    <style name="SensorFree" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">#60A5FA</item>
         <item name="android:colorControlActivated">#60A5FA</item>
         <item name="android:windowBackground">@color/background</item>

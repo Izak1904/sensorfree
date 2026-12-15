@@ -2,6 +2,11 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.0.0 — 2026-12-15
+- Glucofree is now **SensorFree**: same idea, ready to support more kinds of sensors. New name, files (`SensorFree.exe`, `SensorFree.apk`) and repository. / Glucofree ahora se llama **SensorFree**: la misma idea, preparada para más tipos de sensores. Nuevo nombre, archivos (`SensorFree.exe`, `SensorFree.apk`) y repositorio.
+- Windows: installing it replaces Glucofree and keeps your settings, history and start-with-Windows choice. / Al instalarla sustituye a Glucofree y conserva tu configuración, historial y arranque con Windows.
+- Android: it is a new app (`com.sensorfree`), so install it, enter your account again and uninstall Glucofree. / Es una app nueva (`com.sensorfree`): instálala, escribe tu cuenta otra vez y desinstala Glucofree.
+
 ## 1.6.1 — 2026-12-15
 - The Ko-fi button is now labelled “Donations”, and the README shows a larger button. / El botón de Ko-fi ahora dice «Donaciones» y el README muestra un botón más grande.
 

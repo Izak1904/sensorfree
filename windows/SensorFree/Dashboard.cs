@@ -3,7 +3,7 @@ using System.Drawing.Text;
 using System.Globalization;
 using System.Runtime.InteropServices;
 
-namespace Glucofree;
+namespace SensorFree;
 
 /// <summary>
 /// La ventana principal: un panel oscuro sin marco junto a la bandeja. Arriba la lectura y la gráfica;
@@ -46,7 +46,7 @@ sealed class MainForm : Form
     public MainForm(Settings settings, Func<HistoryStore> history, Func<(Snapshot?, string?)> state, Func<string> sensor, Action configure)
     {
         (_settings, _history, _state, _sensor, _configure) = (settings, history, state, sensor, configure);
-        Text = "Glucofree";
+        Text = "SensorFree";
         Icon = Draw.TrayIcon("G", Level.InRange, 32);
         FormBorderStyle = FormBorderStyle.None;
         AutoScaleMode = AutoScaleMode.None;
@@ -186,7 +186,7 @@ sealed class MainForm : Form
     void Export()
     {
         _dialog = true;
-        using var dialog = new SaveFileDialog { Filter = "CSV|*.csv", FileName = $"glucofree-{DateTime.Now:yyyy-MM-dd}.csv" };
+        using var dialog = new SaveFileDialog { Filter = "CSV|*.csv", FileName = $"sensorfree-{DateTime.Now:yyyy-MM-dd}.csv" };
         if (dialog.ShowDialog(this) == DialogResult.OK)
         {
             try { _history().ExportCsv(dialog.FileName, DateTime.UtcNow.AddDays(-Periods[_period])); }
@@ -290,7 +290,7 @@ sealed class MainForm : Form
     void Header(Graphics g)
     {
         Fill(g, new(16, 18, 16, 16), Good, 8);
-        float w = Write(g, "Glucofree", 18, Ink, 40, 15, FontStyle.Bold);
+        float w = Write(g, "SensorFree", 18, Ink, 40, 15, FontStyle.Bold);
         Write(g, L.Version + (_settings.Demo ? " · DEMO" : ""), 11, Muted, 48 + w, 22);
 
         string[] periods = ["24 h", L.t("7 días", "7 days"), L.t("14 días", "14 days"), L.t("30 días", "30 days"), L.t("90 días", "90 days")];

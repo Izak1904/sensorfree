@@ -1,11 +1,11 @@
-namespace Glucofree;
+namespace SensorFree;
 
 /// <summary>Aviso legal que hay que aceptar antes del primer uso.</summary>
 sealed class TermsForm : Form
 {
     public TermsForm()
     {
-        Text = L.t("Glucofree - Aviso legal", "Glucofree - Legal notice");
+        Text = L.t("SensorFree - Aviso legal", "SensorFree - Legal notice");
         Font = new Font("Segoe UI", 10f);
         AutoScaleDimensions = new SizeF(96, 96);
         AutoScaleMode = AutoScaleMode.Dpi;

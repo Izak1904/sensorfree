@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Glucofree;
+namespace SensorFree;
 
 public sealed record Metric(string Name, string Value, string Note);
 

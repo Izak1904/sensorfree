@@ -1,14 +1,16 @@
-# Glucofree
+# SensorFree
 
 [English](#english) · [Español](#español)
 
 <p align="center">
   <a href="https://ko-fi.com/M3U52CHAYW"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Donations on Ko-fi / Donaciones en Ko-fi" height="48"></a>
 </p>
-<p align="center"><b>☕ Donations — Glucofree is free. If it helps you, you can make a voluntary donation to support its development. No extras or support in return.</b><br>
-<b>☕ Donaciones — Glucofree es gratis. Si te sirve, puedes hacer una donación voluntaria para apoyar su desarrollo. No da extras ni soporte.</b></p>
+<p align="center"><b>☕ Donations — SensorFree is free. If it helps you, you can make a voluntary donation to support its development. No extras or support in return.</b><br>
+<b>☕ Donaciones — SensorFree es gratis. Si te sirve, puedes hacer una donación voluntaria para apoyar su desarrollo. No da extras ni soporte.</b></p>
 
-![Glucofree](docs/panel.png)
+![SensorFree](docs/panel.png)
+
+> **SensorFree** was previously called **Glucofree**. / **SensorFree** antes se llamaba **Glucofree**.
 
 ---
 
@@ -25,33 +27,33 @@ Your FreeStyle Libre glucose level always in sight, on Android and Windows 10/11
 Huawei Watch GT 5 Pro. Being tried out over several days (since December 2026).
 
 ### Download
-Get `Glucofree.exe` (Windows) and `Glucofree.apk` (Android) from [Releases](../../releases). The files are not signed
+Get `SensorFree.exe` (Windows) and `SensorFree.apk` (Android) from [Releases](../../releases). The files are not signed
 by a store, so Windows SmartScreen and Android will warn you before running them.
 
 ### Set up your account
-The sensor sends data to the LibreLink app, which uploads it to Abbott's cloud. Glucofree reads it every minute.
+The sensor sends data to the LibreLink app, which uploads it to Abbott's cloud. SensorFree reads it every minute.
 
 1. In **LibreLink**: *Connected apps* → *LibreLinkUp* → invite an email address.
 2. Install **LibreLinkUp**, create the account with that email, accept the invitation and terms.
-3. Type that email and password into Glucofree.
+3. Type that email and password into SensorFree.
 
 ### Windows
-Run `Glucofree.exe` once: after you accept the legal notice it installs itself (no admin rights), adds a Start
+Run `SensorFree.exe` once: after you accept the legal notice it installs itself (no admin rights), adds a Start
 menu entry and starts with Windows. Uninstall it from *Settings → Apps*.
 
 Coloured number in the system tray, draggable floating widget, one window with graph and statistics (click the icon or widget), low/high/no-data alerts, start with
 Windows. Also notifies when the value changes by more than 15 mg/dL (adjustable). On Windows 11, drag the icon out of the `^` menu onto the taskbar.
 
 ### Android 8.0+
-It starts again by itself after a reboot. On Huawei phones also set *Settings → Apps → App launch → Glucofree →
+It starts again by itself after a reboot. On Huawei phones also set *Settings → Apps → App launch → SensorFree →
 Manage manually* and enable all three switches.
 
 The main screen shows the reading, graph and statistics; settings are in the ☰ menu. Number in the status bar and on the lock screen, floating bubble, alerts with snooze. The first time you open it, it
-asks for notifications, floating window and background activity. Also remove battery restrictions for Glucofree.
+asks for notifications, floating window and background activity. Also remove battery restrictions for SensorFree.
 
 **Watches and bands:** a notification is sent when the value changes by more than 15 mg/dL (adjustable).
 **Huawei Watch GT 5 Pro:** in Huawei Health go to *Devices* → your watch → *Notifications*, turn them on and enable
-Glucofree. The watch may stay silent while you are using the phone.
+SensorFree. The watch may stay silent while you are using the phone.
 
 ### History, statistics and updates
 Move back through the graph (PC: mouse wheel; phone: buttons and finger). Statistics include time in range, GMI,
@@ -78,18 +80,18 @@ Tu nivel de glucosa FreeStyle Libre siempre a la vista, en Android y en Windows 
 Huawei Watch GT 5 Pro. En periodo de prueba durante varios días (desde diciembre de 2026).
 
 ### Descarga
-Baja `Glucofree.exe` (Windows) y `Glucofree.apk` (Android) desde [Releases](../../releases). No están firmados por
+Baja `SensorFree.exe` (Windows) y `SensorFree.apk` (Android) desde [Releases](../../releases). No están firmados por
 una tienda, así que Windows SmartScreen y Android te avisarán antes de abrirlos.
 
 ### Preparar la cuenta
-El sensor envía los datos a la app LibreLink, que los sube a la nube de Abbott. Glucofree los lee cada minuto.
+El sensor envía los datos a la app LibreLink, que los sube a la nube de Abbott. SensorFree los lee cada minuto.
 
 1. En **LibreLink**: *Apps conectadas* → *LibreLinkUp* → invita a un correo.
 2. Instala **LibreLinkUp**, crea la cuenta con ese correo y acepta la invitación y los términos.
-3. Escribe ese correo y contraseña en Glucofree.
+3. Escribe ese correo y contraseña en SensorFree.
 
 ### Windows
-Abre `Glucofree.exe` una vez: al aceptar el aviso legal se instala solo (sin permisos de administrador), se añade
+Abre `SensorFree.exe` una vez: al aceptar el aviso legal se instala solo (sin permisos de administrador), se añade
 al menú Inicio y arranca con Windows. Se desinstala desde *Configuración → Aplicaciones*.
 
 Número con color en la bandeja, widget flotante que se arrastra, una ventana con gráfica y estadísticas (clic en el icono o el flotante), alertas de baja/alta/sin datos
@@ -97,14 +99,14 @@ e inicio con Windows. Avisa también cuando el valor cambia más de 15 mg/dL (aj
 
 ### Android 8.0+
 Vuelve a arrancar solo al reiniciar el teléfono. En teléfonos Huawei ve además a *Ajustes → Aplicaciones → Inicio
-de aplicaciones → Glucofree → Gestionar manualmente* y activa los tres interruptores.
+de aplicaciones → SensorFree → Gestionar manualmente* y activa los tres interruptores.
 
 La pantalla principal muestra lectura, gráfica y estadísticas; la configuración está en el menú ☰. Número en la barra de estado y en la pantalla de bloqueo, burbuja flotante y alertas con «silenciar». La primera vez que la
-abres pide notificaciones, ventana flotante y segundo plano. Quita también las restricciones de batería a Glucofree.
+abres pide notificaciones, ventana flotante y segundo plano. Quita también las restricciones de batería a SensorFree.
 
 **Relojes y pulseras:** envía una notificación cuando el valor cambia más de 15 mg/dL (ajustable).
 **Huawei Watch GT 5 Pro:** en Huawei Health ve a *Dispositivos* → tu reloj → *Notificaciones*, actívalas y marca
-Glucofree. El reloj puede no avisar mientras estás usando el teléfono.
+SensorFree. El reloj puede no avisar mientras estás usando el teléfono.
 
 ### Historial, estadísticas y actualizaciones
 Retrocede en la gráfica (PC: rueda del ratón; teléfono: botones y dedo). Las estadísticas incluyen tiempo en rango, GMI,
@@ -127,7 +129,7 @@ Versión actual en [VERSION](VERSION), historial en [CHANGELOG.md](CHANGELOG.md)
 
 ```bash
 dotnet run --project windows/Tests
-dotnet publish windows/Glucofree -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
+dotnet publish windows/SensorFree -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o dist
 cd android && ./gradlew testDebugUnitTest assembleRelease
 ```
 

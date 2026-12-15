@@ -1,4 +1,4 @@
-package com.glucofree
+package com.sensorfree
 
 import android.app.AlarmManager
 import android.app.Notification
@@ -145,7 +145,7 @@ class GlucoseService : Service() {
 
     private fun poll() {
         val lock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "glucofree:poll")
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sensorfree:poll")
         lock.acquire(60_000)
         worker.execute {
             try {
@@ -307,7 +307,7 @@ class GlucoseService : Service() {
         val title: String
         val text: String
         if (reading == null) {
-            title = "Glucofree"
+            title = "SensorFree"
             text = State.error ?: L.t("Conectando…", "Connecting…")
         } else {
             title = "$value $unit ${if (level == Level.STALE) "" else reading.arrow}"

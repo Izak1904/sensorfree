@@ -14,10 +14,10 @@ val appVersion = rootDir.resolve("../VERSION").readText().trim()
 val (major, minor, patch) = appVersion.split(".").map(String::toInt)
 
 android {
-    namespace = "com.glucofree"
+    namespace = "com.sensorfree"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.glucofree"
+        applicationId = "com.sensorfree"
         minSdk = 26
         targetSdk = 35
         versionCode = major * 10_000 + minor * 100 + patch

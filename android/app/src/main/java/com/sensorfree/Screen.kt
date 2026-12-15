@@ -1,4 +1,4 @@
-package com.glucofree
+package com.sensorfree
 
 import android.app.Activity
 import android.content.Context

@@ -15,8 +15,8 @@
     <application
         android:allowBackup="false"
         android:icon="@drawable/ic_launcher"
-        android:label="Glucofree"
-        android:theme="@style/Glucofree">
+        android:label="SensorFree"
+        android:theme="@style/SensorFree">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

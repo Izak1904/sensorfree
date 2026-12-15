@@ -1,4 +1,4 @@
-package com.glucofree
+package com.sensorfree
 
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -22,7 +22,7 @@ class Permissions(private val activity: Activity, private val prefs: Prefs) {
     fun requestMissing() {
         pending.clear()
         if (needsOverlay) pending.add {
-            toast(L.t("Activa Glucofree para ver la ventana flotante", "Enable Glucofree to show the floating bubble"))
+            toast(L.t("Activa SensorFree para ver la ventana flotante", "Enable SensorFree to show the floating bubble"))
             askOverlay()
         }
         if (needsBattery) pending.add { askBattery() }

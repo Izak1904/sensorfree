@@ -1,4 +1,4 @@
-package com.glucofree
+package com.sensorfree
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -34,7 +34,7 @@ class CoreTest {
     }
 
     @Test fun historyAndStats() {
-        val file = java.io.File.createTempFile("glucofree", ".csv").apply { delete() }
+        val file = java.io.File.createTempFile("sensorfree", ".csv").apply { delete() }
         val now = System.currentTimeMillis()
         val base = (now - 5 * 3_600_000) / 900_000 * 900_000
         // Cuatro tramos en rango, dos bajos seguidos, uno muy alto.
@@ -54,15 +54,15 @@ class CoreTest {
     }
 
     @Test fun updaterOnlyOffersNewerOfficialDownloads() {
-        val official = "https://github.com/Izak1904/glucofree/releases/download/"
+        val official = "https://github.com/Izak1904/sensorfree/releases/download/"
         fun release(tag: String, asset: String, url: String = official + tag + "/" + asset, digest: String = "sha256:ab") =
             """{"tag_name":"$tag","assets":[{"name":"$asset","browser_download_url":"$url","digest":"$digest"}]}"""
         val list = "[" + listOf(
-            release("v1.0.2-beta", "Glucofree.apk"), release("v1.2.0", "Glucofree.apk"),
-            release("v9.0.0", "Otra.apk"), release("v8.0.0", "Glucofree.apk", url = "https://example.com/x.apk"),
-            release("v7.0.0", "Glucofree.apk", digest = "")
+            release("v1.0.2-beta", "SensorFree.apk"), release("v1.2.0", "SensorFree.apk"),
+            release("v9.0.0", "Otra.apk"), release("v8.0.0", "SensorFree.apk", url = "https://example.com/x.apk"),
+            release("v7.0.0", "SensorFree.apk", digest = "")
         ).joinToString(",") + "]"
-        assertEquals(Update("1.2.0", official + "v1.2.0/Glucofree.apk", "ab"), Updater.pick(list, "1.1.0"))
+        assertEquals(Update("1.2.0", official + "v1.2.0/SensorFree.apk", "ab"), Updater.pick(list, "1.1.0"))
         assertEquals(null, Updater.pick(list, "1.2.0"))
     }
 

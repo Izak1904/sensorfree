@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 
-namespace Glucofree;
+namespace SensorFree;
 
 /// <summary>Historial local (90 días). La nube solo entrega unas 12 h, así que se va acumulando aquí.</summary>
 public sealed class HistoryStore

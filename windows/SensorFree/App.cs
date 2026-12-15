@@ -2,7 +2,7 @@ using System.Media;
 using System.Net.NetworkInformation;
 using Microsoft.Win32;
 
-namespace Glucofree;
+namespace SensorFree;
 
 /// <summary>Ventana sin bordes que se pinta con un delegado (el widget flotante).</summary>
 sealed class Canvas : Form
@@ -44,7 +44,7 @@ sealed class Canvas : Form
 sealed class TrayApp : ApplicationContext
 {
     readonly Settings _settings = Settings.Load();
-    readonly NotifyIcon _tray = new() { Visible = true, Text = "Glucofree" };
+    readonly NotifyIcon _tray = new() { Visible = true, Text = "SensorFree" };
     readonly Canvas _widget = new(Draw.WidgetSize) { NoActivate = true };
     readonly System.Windows.Forms.Timer _timer = new() { Interval = 5000 };
     readonly AlertPolicy _alerts = new();
@@ -80,7 +80,7 @@ sealed class TrayApp : ApplicationContext
             if (e.Button == MouseButtons.Left) ShowMain();
         };
         _tray.BalloonTipClicked += (_, _) => ShowMain();
-        // Abrir Glucofree otra vez (menú Inicio) muestra la ventana de la copia que ya está en marcha.
+        // Abrir SensorFree otra vez (menú Inicio) muestra la ventana de la copia que ya está en marcha.
         ThreadPool.RegisterWaitForSingleObject(ShowRequest, (_, _) => _widget.BeginInvoke(ShowMain), null, -1, false);
 
         NetworkChange.NetworkAddressChanged += OnNetworkChanged;
@@ -108,8 +108,8 @@ sealed class TrayApp : ApplicationContext
     {
         var menu = _menu;
         menu.Items.Clear();
-        menu.Items.Add(new ToolStripMenuItem("Glucofree " + L.Version) { Enabled = false });
-        menu.Items.Add(L.t("Abrir Glucofree", "Open Glucofree"), null, (_, _) => ShowMain());
+        menu.Items.Add(new ToolStripMenuItem("SensorFree " + L.Version) { Enabled = false });
+        menu.Items.Add(L.t("Abrir SensorFree", "Open SensorFree"), null, (_, _) => ShowMain());
         menu.Items.Add(L.t("Actualizar ahora", "Refresh now"), null, (_, _) => { _nextFetch = DateTime.MinValue; _ = TickAsync(); });
         menu.Items.Add(L.t("Silenciar alertas 30 min", "Snooze alerts 30 min"), null, (_, _) => _alerts.Snooze(DateTime.UtcNow, TimeSpan.FromMinutes(30)));
         var widgetItem = new ToolStripMenuItem(L.t("Widget flotante", "Floating widget")) { Checked = _settings.Widget, CheckOnClick = true };
@@ -121,7 +121,7 @@ sealed class TrayApp : ApplicationContext
         menu.Items.Add(L.t("Configuración…", "Settings…"), null, (_, _) => Configure());
         menu.Items.Add(L.t("Buscar actualizaciones", "Check for updates"), null, (_, _) => _ = CheckUpdateAsync(true));
         menu.Items.Add(L.t("☕ Donaciones", "☕ Donations"), null, (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(L.DonateUrl) { UseShellExecute = true }));
-        menu.Items.Add(L.t("Aviso legal", "Legal notice"), null, (_, _) => MessageBox.Show(L.Legal, "Glucofree"));
+        menu.Items.Add(L.t("Aviso legal", "Legal notice"), null, (_, _) => MessageBox.Show(L.Legal, "SensorFree"));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(L.t("Salir", "Exit"), null, (_, _) => ExitThread());
     }
@@ -131,13 +131,13 @@ sealed class TrayApp : ApplicationContext
         get
         {
             using var key = Registry.CurrentUser.OpenSubKey(Installer.RunKey);
-            return key?.GetValue("Glucofree") is not null;
+            return key?.GetValue("SensorFree") is not null;
         }
         set
         {
             using var key = Registry.CurrentUser.CreateSubKey(Installer.RunKey);
-            if (value) key.SetValue("Glucofree", $"\"{Environment.ProcessPath}\"");
-            else key.DeleteValue("Glucofree", false);
+            if (value) key.SetValue("SensorFree", $"\"{Environment.ProcessPath}\"");
+            else key.DeleteValue("SensorFree", false);
         }
     }
 
@@ -166,16 +166,16 @@ sealed class TrayApp : ApplicationContext
             var update = await Updater.CheckAsync();
             if (update is null)
             {
-                if (manual) MessageBox.Show(L.t($"Ya tienes la última versión ({L.Version}).", $"You have the latest version ({L.Version})."), "Glucofree");
+                if (manual) MessageBox.Show(L.t($"Ya tienes la última versión ({L.Version}).", $"You have the latest version ({L.Version})."), "SensorFree");
             }
             else if (MessageBox.Show(L.t($"Hay una versión nueva: {update.Version}. ¿Instalarla ahora?", $"A new version is available: {update.Version}. Install it now?"),
-                         "Glucofree", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+                         "SensorFree", MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
                 await DownloadAsync(update);
         }
         catch (Exception e)
         {
             // Sin conexión no es un error que merezca interrumpir, salvo que lo hayas pedido.
-            if (manual) MessageBox.Show(L.t("No se pudo actualizar: ", "Could not update: ") + e.Message, "Glucofree");
+            if (manual) MessageBox.Show(L.t("No se pudo actualizar: ", "Could not update: ") + e.Message, "SensorFree");
         }
         finally { _updating = false; }
     }
@@ -184,7 +184,7 @@ sealed class TrayApp : ApplicationContext
     {
         using var window = new Form
         {
-            Text = "Glucofree", FormBorderStyle = FormBorderStyle.FixedDialog, ControlBox = false, TopMost = true,
+            Text = "SensorFree", FormBorderStyle = FormBorderStyle.FixedDialog, ControlBox = false, TopMost = true,
             StartPosition = FormStartPosition.CenterScreen, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             Font = new Font("Segoe UI", 9.5f),
         };
@@ -288,7 +288,7 @@ sealed class TrayApp : ApplicationContext
         if (_settings.Sound) (level == Level.UrgentLow ? SystemSounds.Hand : SystemSounds.Exclamation).Play();
     }
 
-    public static readonly EventWaitHandle ShowRequest = new(false, EventResetMode.AutoReset, "Glucofree.Show");
+    public static readonly EventWaitHandle ShowRequest = new(false, EventResetMode.AutoReset, "SensorFree.Show");
 
     void ShowMain()
     {

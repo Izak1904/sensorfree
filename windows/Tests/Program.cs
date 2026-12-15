@@ -2,7 +2,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
-using Glucofree;
+using SensorFree;
 
 int failures = 0;
 void Check(string name, bool ok)
@@ -19,6 +19,18 @@ Check("Account-Id es SHA-256 del id", fake.AccountId == Convert.ToHexStringLower
 Check("lee valor y tendencia", snap.Current is { Mgdl: 105, Trend: 3 });
 Check("FactoryTimestamp es UTC", snap.Current.TimeUtc == new DateTime(2026, 12, 14, 13, 5, 0, DateTimeKind.Utc));
 Check("historial ordenado", snap.History.Count == 2 && snap.History[0].Mgdl == 98);
+// Migración desde la app anterior (Glucofree): copia los datos una sola vez y no pisa los nuevos.
+var tmp = Path.Combine(Path.GetTempPath(), "sf-migracion-" + Guid.NewGuid().ToString("N"));
+var oldDir = Path.Combine(tmp, "viejo"); var newDir = Path.Combine(tmp, "nuevo");
+Directory.CreateDirectory(oldDir);
+File.WriteAllText(Path.Combine(oldDir, "settings.json"), "{\"Email\":\"a@b.c\"}");
+File.WriteAllText(Path.Combine(oldDir, "history-x.csv"), "1,2");
+Check("migra la configuración y el historial", Settings.MigrateFrom(oldDir, newDir)
+    && File.ReadAllText(Path.Combine(newDir, "settings.json")).Contains("a@b.c") && File.Exists(Path.Combine(newDir, "history-x.csv")));
+File.WriteAllText(Path.Combine(newDir, "settings.json"), "{\"Email\":\"nuevo@b.c\"}");
+Check("no pisa los datos nuevos", !Settings.MigrateFrom(oldDir, newDir) && File.ReadAllText(Path.Combine(newDir, "settings.json")).Contains("nuevo@b.c"));
+Check("sin datos viejos no hace nada", !Settings.MigrateFrom(Path.Combine(tmp, "no-existe"), Path.Combine(tmp, "otro")));
+Directory.Delete(tmp, true);
 await client.FetchAsync();
 Check("reutiliza el token", fake.Logins == 2);
 
@@ -41,7 +53,7 @@ Check("contraseña cifrada y recuperable", s.GetPassword() == "secreta" && !s.Pr
 s.Mmol = true;
 Check("mmol/L", s.Format(180) == "10.0");
 
-var file = Path.Combine(Path.GetTempPath(), "glucofree-test.csv");
+var file = Path.Combine(Path.GetTempPath(), "sensorfree-test.csv");
 File.Delete(file);
 var baseTime = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddHours(-5).ToUnixTimeSeconds() / 900 * 900).UtcDateTime;
 // Cuatro tramos en rango, dos bajos seguidos, uno muy alto.
@@ -66,13 +78,13 @@ var analysis = Analysis.Compute(readings, [], 1, new Settings())!;
 Check("análisis con observaciones", analysis.Metrics.Count >= 9 && analysis.Insights.Count >= 4);
 
 string Release(string tag, string url, string digest) =>
-    $$"""{"draft":false,"tag_name":"{{tag}}","assets":[{"name":"Glucofree.exe","browser_download_url":"{{url}}","digest":"{{digest}}"}]}""";
-const string good = "https://github.com/Izak1904/glucofree/releases/download/x/Glucofree.exe";
+    $$"""{"draft":false,"tag_name":"{{tag}}","assets":[{"name":"SensorFree.exe","browser_download_url":"{{url}}","digest":"{{digest}}"}]}""";
+const string good = "https://github.com/Izak1904/sensorfree/releases/download/x/SensorFree.exe";
 var list = "[" + string.Join(",", Release("v1.0.2-beta", good, "sha256:aa"), Release("v1.2.0", good, "sha256:bb"),
-    Release("v9.0.0", "https://evil.example/Glucofree.exe", "sha256:cc"), Release("v8.0.0", good, "")) + "]";
-var update = Updater.Pick(list, "Glucofree.exe", new Version(1, 1, 0));
+    Release("v9.0.0", "https://evil.example/SensorFree.exe", "sha256:cc"), Release("v8.0.0", good, "")) + "]";
+var update = Updater.Pick(list, "SensorFree.exe", new Version(1, 1, 0));
 Check("elige la versión nueva y segura", update is { Sha256: "bb" } && update.Version == new Version(1, 2, 0));
-Check("sin novedades no ofrece nada", Updater.Pick(list, "Glucofree.exe", new Version(1, 2, 0)) is null);
+Check("sin novedades no ofrece nada", Updater.Pick(list, "SensorFree.exe", new Version(1, 2, 0)) is null);
 
 var changes = new ChangeNotifier();
 Check("avisa por cambios hacia arriba y abajo", changes.Change(100, 15) == 0 && changes.Change(115, 15) is null

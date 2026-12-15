@@ -1,5 +1,5 @@
 using System.Drawing.Imaging;
-using Glucofree;
+using SensorFree;
 
 ApplicationConfiguration.Initialize();
 
@@ -58,8 +58,9 @@ if (args.Contains("--uninstall"))
 
 // Al abrir un instalador más nuevo, se cierra la copia anterior para actualizarla.
 if (Installer.ShouldInstall && !args.Contains("--demo")) Installer.StopRunning();
+if (!args.Contains("--demo")) Settings.MigrateOldData(); // viene de la app llamada Glucofree
 
-using var mutex = new Mutex(true, "Glucofree.SingleInstance", out bool first);
+using var mutex = new Mutex(true, "SensorFree.SingleInstance", out bool first);
 if (!first)
 {
     TrayApp.ShowRequest.Set(); // ya está en marcha: que muestre la ventana
@@ -88,7 +89,7 @@ if (Installer.ShouldInstall && !args.Contains("--demo"))
     catch (Exception e)
     {
         // Si no se puede instalar, la app sigue funcionando desde donde está.
-        MessageBox.Show(L.t("No se pudo instalar: ", "Could not install: ") + e.Message, "Glucofree");
+        MessageBox.Show(L.t("No se pudo instalar: ", "Could not install: ") + e.Message, "SensorFree");
     }
 }
 

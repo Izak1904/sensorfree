@@ -1,4 +1,4 @@
-package com.glucofree
+package com.sensorfree
 
 import android.Manifest
 import android.app.Activity
@@ -53,7 +53,7 @@ class MainActivity : Activity() {
 
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(4), 0, 0, dp(10)) }
         top.addView(View(this).apply { background = rounded(Level.IN_RANGE.color, 8) }, LinearLayout.LayoutParams(dp(14), dp(14)))
-        top.addView(text("Glucofree", 21f, bold = true).apply { setPadding(dp(10), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
+        top.addView(text("SensorFree", 21f, bold = true).apply { setPadding(dp(10), 0, 0, 0) }, LinearLayout.LayoutParams(0, -2, 1f))
         lateinit var menu: Button
         menu = pill(L.t("☰ Menú", "☰ Menu")) { showMenu(menu) }
         top.addView(menu, LinearLayout.LayoutParams(-2, -2))
@@ -85,7 +85,7 @@ class MainActivity : Activity() {
         stats.addTo(column)
         column.addView(pill(L.t("Exportar CSV", "Export CSV")) { export() }, LinearLayout.LayoutParams(-1, -2))
         column.addView(pill(L.t("☕ Donaciones", "☕ Donations"), true) { donate() }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-        column.addView(text(L.t("Glucofree no es una aplicación médica. La usas bajo tu propia responsabilidad y riesgo.", "Glucofree is not a medical app. You use it at your own risk and responsibility."), 12f, MUTED).apply { setPadding(dp(4), dp(10), dp(4), 0) })
+        column.addView(text(L.t("SensorFree no es una aplicación médica. La usas bajo tu propia responsabilidad y riesgo.", "SensorFree is not a medical app. You use it at your own risk and responsibility."), 12f, MUTED).apply { setPadding(dp(4), dp(10), dp(4), 0) })
         show(column)
 
         if (prefs.acceptedTerms < L.TERMS_VERSION) showTerms(true)
@@ -110,7 +110,7 @@ class MainActivity : Activity() {
         item(L.t("☕ Donaciones", "☕ Donations")) { donate() }
         item(L.t("Buscar actualizaciones", "Check for updates")) { checkUpdate(true) }
         item(L.t("Aviso legal", "Legal notice")) { showTerms(false) }
-        menu.menu.add("Glucofree ${packageManager.getPackageInfo(packageName, 0).versionName}").isEnabled = false
+        menu.menu.add("SensorFree ${packageManager.getPackageInfo(packageName, 0).versionName}").isEnabled = false
         menu.show()
     }
 
@@ -119,7 +119,7 @@ class MainActivity : Activity() {
     private fun export() {
         startActivityForResult(
             Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/csv")
-                .putExtra(Intent.EXTRA_TITLE, "glucofree.csv"), EXPORT
+                .putExtra(Intent.EXTRA_TITLE, "sensorfree.csv"), EXPORT
         )
     }
 
@@ -160,8 +160,8 @@ class MainActivity : Activity() {
         }
         val reasons = listOfNotNull(
             if (overlay) L.t(
-                "• Mostrar sobre otras apps: para la ventana flotante con tu glucosa. Busca Glucofree y actívalo.",
-                "• Display over other apps: for the floating bubble with your glucose. Find Glucofree and turn it on."
+                "• Mostrar sobre otras apps: para la ventana flotante con tu glucosa. Busca SensorFree y actívalo.",
+                "• Display over other apps: for the floating bubble with your glucose. Find SensorFree and turn it on."
             ) else null,
             if (battery) L.t(
                 "• Funcionar en segundo plano: para seguir midiendo y avisando con el teléfono bloqueado.",

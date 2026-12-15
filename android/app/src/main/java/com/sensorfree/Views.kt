@@ -1,4 +1,4 @@
-package com.glucofree
+package com.sensorfree
 
 import android.content.Context
 import android.graphics.Canvas

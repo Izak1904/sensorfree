@@ -1,4 +1,4 @@
-namespace Glucofree;
+namespace SensorFree;
 
 /// <summary>Qué significa cada estadística. Se busca por el comienzo del nombre que se ve en pantalla.</summary>
 public static class Glossary

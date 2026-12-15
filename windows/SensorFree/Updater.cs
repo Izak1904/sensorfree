@@ -2,21 +2,21 @@ using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace Glucofree;
+namespace SensorFree;
 
 public sealed record Update(Version Version, string Url, string Sha256);
 
 /// <summary>Busca versiones nuevas en las publicaciones de GitHub. Solo instala si el usuario lo acepta.</summary>
 public static class Updater
 {
-    const string Releases = "https://api.github.com/repos/Izak1904/glucofree/releases?per_page=10";
-    const string DownloadPrefix = "https://github.com/Izak1904/glucofree/releases/download/";
+    const string Releases = "https://api.github.com/repos/Izak1904/sensorfree/releases?per_page=10";
+    const string DownloadPrefix = "https://github.com/Izak1904/sensorfree/releases/download/";
     static readonly HttpClient Http = Create();
 
     static HttpClient Create()
     {
         var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("Glucofree");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("SensorFree");
         return http;
     }
 
@@ -45,7 +45,7 @@ public static class Updater
     }
 
     public static async Task<Update?> CheckAsync() =>
-        Pick(await Http.GetStringAsync(Releases), "Glucofree.exe", Version.Parse(L.Version));
+        Pick(await Http.GetStringAsync(Releases), "SensorFree.exe", Version.Parse(L.Version));
 
     /// <summary>Descarga, comprueba la huella y abre el instalador, que cierra y sustituye esta copia.</summary>
     public static async Task InstallAsync(Update update, IProgress<int>? progress = null)
@@ -69,8 +69,8 @@ public static class Updater
         var bytes = memory.ToArray();
         if (!Convert.ToHexString(SHA256.HashData(bytes)).Equals(update.Sha256, StringComparison.OrdinalIgnoreCase))
             throw new InvalidDataException(L.t("El archivo descargado no coincide con el publicado.", "The downloaded file does not match the published one."));
-        var folder = Directory.CreateTempSubdirectory("glucofree-update-").FullName;
-        var file = Path.Combine(folder, "Glucofree.exe");
+        var folder = Directory.CreateTempSubdirectory("sensorfree-update-").FullName;
+        var file = Path.Combine(folder, "SensorFree.exe");
         await File.WriteAllBytesAsync(file, bytes);
         Process.Start(new ProcessStartInfo(file) { UseShellExecute = true });
     }

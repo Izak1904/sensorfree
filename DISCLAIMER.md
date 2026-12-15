@@ -2,7 +2,7 @@
 
 ## English
 
-1. Glucofree is NOT a medical device or a medical application. No health authority has reviewed or approved it.
+1. SensorFree is NOT a medical device or a medical application. No health authority has reviewed or approved it.
 2. Do not use it to diagnose or to decide on insulin, food or medication. Confirm with the official app or a glucose meter and talk to your doctor.
 3. Readings can be wrong, late or missing, and alerts can fail. Do not rely on it for your safety and keep the official alarms on. In an emergency call emergency services.
 4. You use it at your own risk and responsibility.
@@ -14,7 +14,7 @@ If you do not agree, do not download, install or use the app.
 
 ## Español
 
-1. Glucofree NO es un producto sanitario ni una aplicación médica. Ninguna autoridad sanitaria la ha evaluado ni aprobado.
+1. SensorFree NO es un producto sanitario ni una aplicación médica. Ninguna autoridad sanitaria la ha evaluado ni aprobado.
 2. No la uses para diagnosticar ni para decidir insulina, comida o medicamentos. Confirma con la app oficial o un glucómetro y consulta a tu médico.
 3. Los datos pueden ser erróneos, llegar tarde o no llegar, y las alertas pueden fallar. No dependas de ella para tu seguridad y mantén las alarmas oficiales. En una emergencia llama a los servicios de emergencia.
 4. La usas bajo tu propia responsabilidad y riesgo.

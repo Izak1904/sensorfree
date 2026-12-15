@@ -1,4 +1,4 @@
-package com.glucofree
+package com.sensorfree
 
 import java.io.File
 import java.time.DayOfWeek

@@ -1,4 +1,4 @@
-package com.glucofree
+package com.sensorfree
 
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
@@ -11,7 +11,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 class Prefs(context: Context) {
-    private val p = context.getSharedPreferences("glucofree", Context.MODE_PRIVATE)
+    private val p = context.getSharedPreferences("sensorfree", Context.MODE_PRIVATE)
 
     var email get() = p.getString("email", "")!!; set(v) = p.edit().putString("email", v).apply()
     var language get() = p.getString("language", "auto")!!; set(v) = p.edit().putString("language", v).apply()
@@ -55,10 +55,10 @@ class Prefs(context: Context) {
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey("glucofree", null) as SecretKey?)?.let { return it }
+        (store.getKey("sensorfree", null) as SecretKey?)?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
         generator.init(
-            KeyGenParameterSpec.Builder("glucofree", KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            KeyGenParameterSpec.Builder("sensorfree", KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .build()

@@ -1,4 +1,4 @@
-package com.glucofree
+package com.sensorfree
 
 import android.app.DownloadManager
 import android.content.ContentValues
@@ -13,7 +13,7 @@ import java.net.URL
 import java.security.MessageDigest
 
 data class Update(val version: String, val url: String, val sha256: String) {
-    val fileName get() = "Glucofree-$version.apk"
+    val fileName get() = "SensorFree-$version.apk"
 }
 
 /**
@@ -22,8 +22,8 @@ data class Update(val version: String, val url: String, val sha256: String) {
  * el último toque sobre el archivo lo da la persona.
  */
 object Updater {
-    private const val RELEASES = "https://api.github.com/repos/Izak1904/glucofree/releases?per_page=10"
-    private const val DOWNLOAD_PREFIX = "https://github.com/Izak1904/glucofree/releases/download/"
+    private const val RELEASES = "https://api.github.com/repos/Izak1904/sensorfree/releases?per_page=10"
+    private const val DOWNLOAD_PREFIX = "https://github.com/Izak1904/sensorfree/releases/download/"
 
     private fun parse(version: String): List<Int>? =
         version.removePrefix("v").substringBefore('-').split('.').map { it.toIntOrNull() ?: return null }.takeIf { it.size == 3 }
@@ -43,7 +43,7 @@ object Updater {
             val assets = release.optJSONArray("assets") ?: continue
             for (j in 0 until assets.length()) {
                 val file = assets.getJSONObject(j)
-                if (file.optString("name") != "Glucofree.apk") continue
+                if (file.optString("name") != "SensorFree.apk") continue
                 val url = file.optString("browser_download_url")
                 val digest = file.optString("digest")
                 if (!url.startsWith(DOWNLOAD_PREFIX) || !digest.startsWith("sha256:")) continue
@@ -60,7 +60,7 @@ object Updater {
         val connection = URL(address).openConnection() as HttpURLConnection
         connection.connectTimeout = 20_000
         connection.readTimeout = 30_000
-        connection.setRequestProperty("User-Agent", "Glucofree")
+        connection.setRequestProperty("User-Agent", "SensorFree")
         check(connection.responseCode == 200) { "HTTP ${connection.responseCode}" }
         return connection
     }
@@ -84,7 +84,7 @@ object Updater {
         val resolver = context.contentResolver
         val downloads = MediaStore.Downloads.EXTERNAL_CONTENT_URI
         // Borra descargas anteriores de la propia app para que no se acumulen.
-        resolver.delete(downloads, "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?", arrayOf("Glucofree-%.apk"))
+        resolver.delete(downloads, "${MediaStore.Downloads.DISPLAY_NAME} LIKE ?", arrayOf("SensorFree-%.apk"))
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, update.fileName)
             put(MediaStore.Downloads.MIME_TYPE, "application/vnd.android.package-archive")
