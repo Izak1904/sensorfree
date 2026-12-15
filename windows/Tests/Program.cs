@@ -31,6 +31,79 @@ File.WriteAllText(Path.Combine(newDir, "settings.json"), "{\"Email\":\"nuevo@b.c
 Check("no pisa los datos nuevos", !Settings.MigrateFrom(oldDir, newDir) && File.ReadAllText(Path.Combine(newDir, "settings.json")).Contains("nuevo@b.c"));
 Check("sin datos viejos no hace nada", !Settings.MigrateFrom(Path.Combine(tmp, "no-existe"), Path.Combine(tmp, "otro")));
 Directory.Delete(tmp, true);
+
+// Nightscout: lee entradas, manda el secreto cifrado (SHA-1) o el token, y entiende direcciones sin esquema.
+const long T0 = 1797000000000;
+string entries = $$"""[{"sgv":100,"date":{{T0 - 300000}},"direction":"Flat"},{"sgv":110,"date":{{T0}},"direction":"FortyFiveUp"},{"type":"cal","date":{{T0}}}]""";
+var seen = new List<HttpRequestMessage>();
+var ns = new NightscoutClient("ns.example.com/", "mysecretpassword", new Route((req, _) => { seen.Add(req); return (HttpStatusCode.OK, entries); }));
+var nsSnap = await ns.FetchAsync();
+Check("nightscout: lectura actual y tendencia", nsSnap.Current is { Mgdl: 110, Trend: 4 } && nsSnap.History.Count == 2 && nsSnap.History[0].Mgdl == 100);
+Check("nightscout: hora en UTC", nsSnap.Current.TimeUtc == DateTimeOffset.FromUnixTimeMilliseconds(T0).UtcDateTime);
+Check("nightscout: dirección sin esquema usa https", seen[0].RequestUri!.Scheme == "https" && seen[0].RequestUri!.Host == "ns.example.com" && seen[0].RequestUri!.AbsolutePath == "/api/v1/entries/sgv.json");
+Check("nightscout: secreto como SHA-1", seen[0].Headers.GetValues("api-secret").Single() == Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes("mysecretpassword"))));
+seen.Clear();
+await new NightscoutClient("https://ns.example.com", "app-0123456789abcdef", new Route((req, _) => { seen.Add(req); return (HttpStatusCode.OK, entries); })).FetchAsync();
+Check("nightscout: token en la consulta", seen[0].RequestUri!.Query.Contains("token=app-0123456789abcdef") && !seen[0].Headers.Contains("api-secret"));
+async Task<bool> Fails(IGlucoseSource source) { try { await source.FetchAsync(); return false; } catch (LluException) { return true; } }
+Check("nightscout: acceso rechazado", await Fails(new NightscoutClient("https://ns.example.com", "x", new Route((_, _) => (HttpStatusCode.Unauthorized, "")))));
+Check("nightscout: dirección inválida", await Fails(new NightscoutClient("ftp://??", "", new Route((_, _) => (HttpStatusCode.OK, entries)))));
+Check("nightscout: sin lecturas", await Fails(new NightscoutClient("https://ns.example.com", "", new Route((_, _) => (HttpStatusCode.OK, "[]")))));
+
+// Dexcom Share: inicia sesión en dos pasos, usa el servidor de su región y renueva la sesión caducada.
+string dexJson = $$"""[{"ST":"Date({{T0}})","WT":"Date(1)","Value":120,"Trend":"Flat"},{"ST":"Date({{T0 - 300000}})","Value":90,"Trend":4}]""";
+int dexLogins = 0, dexReads = 0;
+var dexHosts = new List<string>();
+var dex = new DexcomShareClient("user", "pw", true, new Route((req, _) =>
+{
+    dexHosts.Add(req.RequestUri!.Host);
+    var path = req.RequestUri.AbsolutePath;
+    if (path.EndsWith("AuthenticatePublisherAccount")) return (HttpStatusCode.OK, "\"account-1\"");
+    if (path.EndsWith("LoginPublisherAccountById")) { dexLogins++; return (HttpStatusCode.OK, "\"session-" + dexLogins + "\""); }
+    // La primera lectura falla por sesión caducada.
+    return ++dexReads == 1 ? (HttpStatusCode.InternalServerError, """{"Code":"SessionNotValid"}""") : (HttpStatusCode.OK, dexJson);
+}));
+var dexSnap = await dex.FetchAsync();
+Check("dexcom: lectura y tendencia (texto y número)", dexSnap.Current is { Mgdl: 120, Trend: 3 } && dexSnap.History[0] is { Mgdl: 90, Trend: 3 });
+Check("dexcom: usa ST como hora UTC", dexSnap.Current.TimeUtc == DateTimeOffset.FromUnixTimeMilliseconds(T0).UtcDateTime);
+Check("dexcom: renueva la sesión caducada", dexLogins == 2 && dexReads == 2);
+Check("dexcom: servidor fuera de EE. UU.", dexHosts.All(h => h == "shareous1.dexcom.com"));
+var dexUs = new List<string>();
+await new DexcomShareClient("u", "p", false, new Route((req, _) =>
+{
+    dexUs.Add(req.RequestUri!.Host);
+    return req.RequestUri.AbsolutePath.EndsWith("ById") ? (HttpStatusCode.OK, "\"s\"") : req.RequestUri.AbsolutePath.EndsWith("Account") ? (HttpStatusCode.OK, "\"a\"") : (HttpStatusCode.OK, dexJson);
+})).FetchAsync();
+Check("dexcom: servidor de EE. UU.", dexUs.All(h => h == "share2.dexcom.com"));
+Check("dexcom: contraseña incorrecta", await Fails(new DexcomShareClient("u", "bad", false, new Route((_, _) => (HttpStatusCode.InternalServerError, """{"Code":"AccountPasswordInvalid"}""")))));
+Check("dexcom: sesión vacía es error", await Fails(new DexcomShareClient("u", "p", false, new Route((req, _) => (HttpStatusCode.OK, req.RequestUri!.AbsolutePath.EndsWith("ById") ? "\"00000000-0000-0000-0000-000000000000\"" : "\"a\"")))));
+
+// Nightscout por HTTP de verdad: un servidor local de mentira, con el cliente real y sin simulacros.
+var port = new Random().Next(20000, 40000);
+using var listener = new HttpListener();
+listener.Prefixes.Add($"http://localhost:{port}/");
+listener.Start();
+string? lastSecret = null, lastPath = null;
+var serve = Task.Run(async () =>
+{
+    var ctx = await listener.GetContextAsync();
+    lastSecret = ctx.Request.Headers["api-secret"];
+    lastPath = ctx.Request.Url!.PathAndQuery;
+    var bytes = Encoding.UTF8.GetBytes(entries);
+    ctx.Response.ContentType = "application/json";
+    await ctx.Response.OutputStream.WriteAsync(bytes);
+    ctx.Response.Close();
+});
+var live = await new NightscoutClient($"http://localhost:{port}", "mysecretpassword").FetchAsync();
+await serve;
+Check("nightscout por HTTP real", live.Current.Mgdl == 110 && lastPath == "/api/v1/entries/sgv.json?count=288" && lastSecret?.Length == 40);
+
+// El selector de fuente.
+Check("fuente: Libre por defecto", Sources.Create(new Settings { Email = "a@b.c" }, "pw") is LibreLinkUpClient && Sources.Create(new Settings { Email = "a@b.c" }, "") is null);
+Check("fuente: Nightscout sin secreto vale", Sources.Create(new Settings { Source = Sources.Nightscout, Email = "ns.example.com" }, "") is NightscoutClient);
+Check("fuente: Dexcom pide contraseña", Sources.Create(new Settings { Source = Sources.Dexcom, Email = "u" }, "") is null && Sources.Create(new Settings { Source = Sources.Dexcom, Email = "u" }, "p") is DexcomShareClient);
+Check("historial separado por fuente", new Settings { Email = "x" }.HistoryKey == "x" && new Settings { Source = Sources.Dexcom, Email = "x" }.HistoryKey == "dexcom:x");
+
 await client.FetchAsync();
 Check("reutiliza el token", fake.Logins == 2);
 
@@ -131,5 +204,14 @@ sealed class FakeServer : HttpMessageHandler
              "graphData":[{"FactoryTimestamp":"12/14/2026 12:50:00 PM","ValueInMgPerDl":98}]}}
             """;
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json) });
+    }
+}
+
+sealed class Route(Func<HttpRequestMessage, string, (HttpStatusCode Code, string Body)> answer) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        var (code, body) = answer(request, "");
+        return Task.FromResult(new HttpResponseMessage(code) { Content = new StringContent(body) });
     }
 }

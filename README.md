@@ -21,7 +21,7 @@ Your FreeStyle Libre glucose level always in sight, on Android and Windows 10/11
 > ## ⚠️ This is NOT a medical app
 > **You use it entirely at your own risk and responsibility.** Do not use it to make treatment decisions, and do not
 > rely on its alerts for your safety. No warranty; to the fullest extent permitted by law the authors are not liable
-> for any harm. Not affiliated with Abbott. **Read the full [legal notice](DISCLAIMER.md) before downloading.**
+> for any harm. Not affiliated with Abbott or Dexcom. **Read the full [legal notice](DISCLAIMER.md) before downloading.**
 
 **Status: beta.** Working with a real LibreLinkUp account on Windows and Android, with watch notifications received on a
 Huawei Watch GT 5 Pro. Being tried out over several days (since December 2026).
@@ -29,6 +29,15 @@ Huawei Watch GT 5 Pro. Being tried out over several days (since December 2026).
 ### Download
 Get `SensorFree.exe` (Windows) and `SensorFree.apk` (Android) from [Releases](../../releases). The files are not signed
 by a store, so Windows SmartScreen and Android will warn you before running them.
+
+### Data sources
+In *Settings → Data source* choose:
+
+- **Libre** — FreeStyle Libre through LibreLinkUp (steps below).
+- **Dexcom** — Dexcom Share: use the username and password of the account that has *Share* turned on (add a follower, it can be yourself). Tick *outside the US* if you are not in the United States.
+- **Nightscout** — your own Nightscout server: its address and, if it is protected, the API secret or an access token. Nightscout also receives data from Libre, Dexcom, Medtronic and other systems.
+
+Dexcom Share and LibreLinkUp are unofficial interfaces and can change or stop working at any time. More sensors will follow.
 
 ### Set up your account
 The sensor sends data to the LibreLink app, which uploads it to Abbott's cloud. SensorFree reads it every minute.
@@ -74,7 +83,7 @@ Tu nivel de glucosa FreeStyle Libre siempre a la vista, en Android y en Windows 
 > ## ⚠️ Esta NO es una aplicación médica
 > **La usas totalmente bajo tu propia responsabilidad y riesgo.** No la uses para decidir tratamientos ni dependas
 > de sus alertas para tu seguridad. Sin garantías; en la máxima medida permitida por la ley los autores no responden
-> de ningún daño. No está afiliada a Abbott. **Lee el [aviso legal](DISCLAIMER.md) completo antes de descargar.**
+> de ningún daño. No está afiliada a Abbott ni a Dexcom. **Lee el [aviso legal](DISCLAIMER.md) completo antes de descargar.**
 
 **Estado: beta.** Funciona con una cuenta real de LibreLinkUp en Windows y Android, y los avisos llegan a un
 Huawei Watch GT 5 Pro. En periodo de prueba durante varios días (desde diciembre de 2026).
@@ -82,6 +91,15 @@ Huawei Watch GT 5 Pro. En periodo de prueba durante varios días (desde diciembr
 ### Descarga
 Baja `SensorFree.exe` (Windows) y `SensorFree.apk` (Android) desde [Releases](../../releases). No están firmados por
 una tienda, así que Windows SmartScreen y Android te avisarán antes de abrirlos.
+
+### Fuentes de datos
+En *Configuración → Fuente de datos* elige:
+
+- **Libre** — FreeStyle Libre mediante LibreLinkUp (pasos abajo).
+- **Dexcom** — Dexcom Share: usa el usuario y la contraseña de la cuenta que tenga *Share* activado (añade un seguidor, puede ser tú). Marca *fuera de EE. UU.* si no estás en Estados Unidos.
+- **Nightscout** — tu propio servidor Nightscout: su dirección y, si está protegido, el API secret o un token de acceso. Nightscout también recibe datos de Libre, Dexcom, Medtronic y otros sistemas.
+
+Dexcom Share y LibreLinkUp son interfaces no oficiales y pueden cambiar o dejar de funcionar en cualquier momento. Vendrán más sensores.
 
 ### Preparar la cuenta
 El sensor envía los datos a la app LibreLink, que los sube a la nube de Abbott. SensorFree los lee cada minuto.

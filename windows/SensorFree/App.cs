@@ -145,14 +145,11 @@ sealed class TrayApp : ApplicationContext
     {
         _generation++;
         var password = _settings.GetPassword();
-        _source = _settings.Demo ? new DemoSource()
-            : _settings.Email.Length > 0 && password.Length > 0
-                ? new LibreLinkUpClient(_settings.Email, password, _settings.ApiVersion)
-                : null;
+        _source = Sources.Create(_settings, password);
         _snapshot = null;
         _changes = new();
-        _history = _settings.Demo || _settings.Email.Length == 0 ? new HistoryStore(null) : new HistoryStore(HistoryStore.FileFor(_settings.Email));
-        _error = _source is null ? L.t("Abre Configuración y escribe tu cuenta de LibreLinkUp.", "Open Settings and enter your LibreLinkUp account.") : null;
+        _history = _settings.Demo || _settings.Email.Length == 0 ? new HistoryStore(null) : new HistoryStore(HistoryStore.FileFor(_settings.HistoryKey));
+        _error = _source is null ? L.t("Abre Configuración y escribe tu cuenta.", "Open Settings and enter your account.") : null;
         _nextFetch = DateTime.MinValue;
     }
 

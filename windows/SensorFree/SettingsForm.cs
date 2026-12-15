@@ -103,8 +103,17 @@ sealed class Segmented : Control
     public int Selected
     {
         get => _selected;
-        set { _selected = Math.Clamp(value, 0, _items.Length - 1); Invalidate(); }
+        set
+        {
+            var next = Math.Clamp(value, 0, _items.Length - 1);
+            if (next == _selected) return;
+            _selected = next;
+            Invalidate();
+            SelectedChanged?.Invoke(this, EventArgs.Empty);
+        }
     }
+
+    public event EventHandler? SelectedChanged;
 
     public Segmented(int selected, params string[] items)
     {
@@ -199,41 +208,68 @@ sealed class SettingsForm : Form
             Put(new Toggle { Text = label, Checked = value }, x, y, 324, 30, Style.Card);
 
         // El orden de creación es el orden del tabulador.
-        _cards.Add((new(16, 56, 356, 196), L.t("Cuenta LibreLinkUp", "LibreLinkUp account")));
-        var email = Field(L.t("Correo", "Email"), s.Email, 32, 92, 324);
-        var password = Field(L.t("Contraseña", "Password"), "", 32, 150, 324);
+        _cards.Add((new(16, 56, 356, 224), L.t("Fuente de datos", "Data source")));
+        var source = Put(new Segmented(s.Source == Sources.Dexcom ? 1 : s.Source == Sources.Nightscout ? 2 : 0, "Libre", "Dexcom", "Nightscout"), 32, 90, 324, 30, Style.Card);
+        var email = Field("", s.Email, 32, 128, 324);
+        int emailLabel = _labels.Count - 1;
+        var password = Field("", "", 32, 186, 324);
+        int passwordLabel = _labels.Count - 1;
         password.UseSystemPasswordChar = true;
         password.PlaceholderText = s.ProtectedPassword.Length > 0 ? L.t("(guardada)", "(saved)") : "";
-        _labels.Add((new(32, 214), L.t("Se guarda cifrada en tu equipo.", "Stored encrypted on your computer.")));
+        _labels.Add((new(32, 248), ""));
+        int noteLabel = _labels.Count - 1;
+        var region = Switch(L.t("Dexcom fuera de EE. UU.", "Dexcom outside the US"), s.DexcomOutsideUs, 32, 244);
 
-        _cards.Add((new(16, 264, 356, 260), L.t("Umbrales y tiempos", "Thresholds and timing")));
-        var urgent = Field(L.t("Muy baja (mg/dL)", "Very low (mg/dL)"), s.UrgentLow.ToString(), 32, 300, 156);
-        var low = Field(L.t("Baja (mg/dL)", "Low (mg/dL)"), s.Low.ToString(), 200, 300, 156);
-        var high = Field(L.t("Alta (mg/dL)", "High (mg/dL)"), s.High.ToString(), 32, 364, 156);
-        var delta = Field(L.t("Avisar cambio de (mg/dL)", "Notify change of (mg/dL)"), s.ChangeDelta.ToString(), 200, 364, 156);
-        var stale = Field(L.t("Sin datos tras (min)", "No data after (min)"), s.StaleMinutes.ToString(), 32, 428, 156);
-        var repeat = Field(L.t("Repetir alerta (min)", "Repeat alert (min)"), s.RepeatMinutes.ToString(), 200, 428, 156);
+        void ShowSource()
+        {
+            int n = source.Selected;
+            _labels[emailLabel] = (_labels[emailLabel].At, n switch
+            {
+                1 => L.t("Usuario de Dexcom Share", "Dexcom Share username"),
+                2 => L.t("Dirección de Nightscout (https://…)", "Nightscout address (https://…)"),
+                _ => L.t("Correo de LibreLinkUp", "LibreLinkUp email"),
+            });
+            _labels[passwordLabel] = (_labels[passwordLabel].At, n switch
+            {
+                1 => L.t("Contraseña de Dexcom", "Dexcom password"),
+                2 => L.t("API secret o token (opcional)", "API secret or token (optional)"),
+                _ => L.t("Contraseña", "Password"),
+            });
+            _labels[noteLabel] = (_labels[noteLabel].At, n == 1 ? "" : L.t("Se guarda cifrada en tu equipo.", "Stored encrypted on your computer."));
+            region.Visible = n == 1;
+            Invalidate();
+        }
+        source.SelectedChanged += (_, _) => ShowSource();
+        ShowSource();
 
-        _cards.Add((new(388, 56, 356, 196), L.t("Alertas", "Alerts")));
-        var alerts = Switch(L.t("Alertas de baja, alta y sin datos", "Low, high and no-data alerts"), s.Alerts, 404, 96);
-        var sound = Switch(L.t("Con sonido", "With sound"), s.Sound, 404, 136);
-        var changes = Switch(L.t("Avisar cuando el valor cambie", "Notify when the value changes"), s.ChangeAlerts, 404, 176);
+        _cards.Add((new(16, 292, 356, 232), L.t("Umbrales y tiempos", "Thresholds and timing")));
+        var urgent = Field(L.t("Muy baja (mg/dL)", "Very low (mg/dL)"), s.UrgentLow.ToString(), 32, 328, 156);
+        var low = Field(L.t("Baja (mg/dL)", "Low (mg/dL)"), s.Low.ToString(), 200, 328, 156);
+        var high = Field(L.t("Alta (mg/dL)", "High (mg/dL)"), s.High.ToString(), 32, 392, 156);
+        var delta = Field(L.t("Avisar cambio de (mg/dL)", "Notify change of (mg/dL)"), s.ChangeDelta.ToString(), 200, 392, 156);
+        var stale = Field(L.t("Sin datos tras (min)", "No data after (min)"), s.StaleMinutes.ToString(), 32, 456, 156);
+        var repeat = Field(L.t("Repetir alerta (min)", "Repeat alert (min)"), s.RepeatMinutes.ToString(), 200, 456, 156);
 
-        _cards.Add((new(388, 264, 356, 260), "General"));
-        _labels.Add((new(404, 308), L.t("Unidad", "Unit")));
-        var unit = Put(new Segmented(s.Mmol ? 1 : 0, "mg/dL", "mmol/L"), 528, 301, 200, 30, Style.Card);
-        _labels.Add((new(404, 348), "Idioma / Language"));
-        var language = Put(new Segmented(s.Language == "es" ? 1 : s.Language == "en" ? 2 : 0, "Auto", "Español", "English"), 528, 341, 200, 30, Style.Card);
-        var widget = Switch(L.t("Widget flotante siempre visible", "Always-on-top floating widget"), s.Widget, 404, 388);
-        var updates = Switch(L.t("Buscar actualizaciones", "Check for updates"), s.CheckUpdates, 404, 428);
-        var demo = Switch(L.t("Demostración (datos inventados)", "Demo mode (made-up data)"), s.Demo, 404, 468);
+        _cards.Add((new(388, 56, 356, 224), L.t("Alertas", "Alerts")));
+        var alerts = Switch(L.t("Alertas de baja, alta y sin datos", "Low, high and no-data alerts"), s.Alerts, 404, 100);
+        var sound = Switch(L.t("Con sonido", "With sound"), s.Sound, 404, 144);
+        var changes = Switch(L.t("Avisar cuando el valor cambie", "Notify when the value changes"), s.ChangeAlerts, 404, 188);
+
+        _cards.Add((new(388, 292, 356, 232), "General"));
+        _labels.Add((new(404, 336), L.t("Unidad", "Unit")));
+        var unit = Put(new Segmented(s.Mmol ? 1 : 0, "mg/dL", "mmol/L"), 528, 329, 200, 30, Style.Card);
+        _labels.Add((new(404, 374), "Idioma / Language"));
+        var language = Put(new Segmented(s.Language == "es" ? 1 : s.Language == "en" ? 2 : 0, "Auto", "Español", "English"), 528, 367, 200, 30, Style.Card);
+        var widget = Switch(L.t("Widget flotante siempre visible", "Always-on-top floating widget"), s.Widget, 404, 410);
+        var updates = Switch(L.t("Buscar actualizaciones", "Check for updates"), s.CheckUpdates, 404, 446);
+        var demo = Switch(L.t("Demostración (datos inventados)", "Demo mode (made-up data)"), s.Demo, 404, 482);
 
         var ok = Put(new PillButton(true) { Text = L.t("Guardar", "Save"), DialogResult = DialogResult.OK }, 624, 542, 120, 36, Draw.Background);
         var cancel = Put(new PillButton { Text = L.t("Cancelar", "Cancel"), DialogResult = DialogResult.Cancel }, 492, 542, 120, 36, Draw.Background);
         Put(new PillButton { Text = "✕", DialogResult = DialogResult.Cancel, TabStop = false }, 712, 12, 32, 28, Draw.Background);
         AcceptButton = ok;
         CancelButton = cancel;
-        ActiveControl = email;
+        ActiveControl = source;
 
         FormClosing += (_, e) =>
         {
@@ -261,6 +297,8 @@ sealed class SettingsForm : Form
             s.Language = language.Selected switch { 1 => "es", 2 => "en", _ => "auto" };
             s.CheckUpdates = updates.Checked;
             (s.ChangeAlerts, s.ChangeDelta) = (changes.Checked, vDelta);
+            s.Source = source.Selected switch { 1 => Sources.Dexcom, 2 => Sources.Nightscout, _ => Sources.Libre };
+            s.DexcomOutsideUs = region.Checked;
             s.Email = email.Text.Trim();
             if (password.Text.Length > 0) s.SetPassword(password.Text);
             s.Mmol = unit.Selected == 1;

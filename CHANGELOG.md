@@ -2,6 +2,10 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.1.0 — 2026-12-15
+- New data sources: **Dexcom** (Share) and **Nightscout**, chosen in Settings → Data source. Same graph, statistics and alerts for all. / Nuevas fuentes de datos: **Dexcom** (Share) y **Nightscout**, elegidas en Configuración → Fuente de datos. La misma gráfica, estadísticas y alertas para todas.
+- The legal notice now also mentions Dexcom and Nightscout, so it is shown again once. / El aviso legal ahora menciona también a Dexcom y Nightscout, así que se muestra otra vez una vez.
+
 ## 2.0.0 — 2026-12-15
 - Glucofree is now **SensorFree**: same idea, ready to support more kinds of sensors. New name, files (`SensorFree.exe`, `SensorFree.apk`) and repository. / Glucofree ahora se llama **SensorFree**: la misma idea, preparada para más tipos de sensores. Nuevo nombre, archivos (`SensorFree.exe`, `SensorFree.apk`) y repositorio.
 - Windows: installing it replaces Glucofree and keeps your settings, history and start-with-Windows choice. / Al instalarla sustituye a Glucofree y conserva tu configuración, historial y arranque con Windows.

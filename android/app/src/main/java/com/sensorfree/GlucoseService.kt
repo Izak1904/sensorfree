@@ -49,7 +49,7 @@ object State {
     @Synchronized
     fun history(context: Context, prefs: Prefs): HistoryStore {
         val key = if (prefs.demo || prefs.email.isEmpty()) "" else
-            java.security.MessageDigest.getInstance("SHA-256").digest(prefs.email.lowercase().toByteArray())
+            java.security.MessageDigest.getInstance("SHA-256").digest(prefs.historyKey.lowercase().toByteArray())
                 .take(6).joinToString("") { "%02x".format(it) }
         store?.let { if (storeKey == key) return it }
         val file = if (key.isEmpty()) null else java.io.File(context.filesDir, "history-$key.csv")
@@ -160,7 +160,7 @@ class GlucoseService : Service() {
     private fun fetchIfDue() {
         val started = generation
         val src = source ?: newSource().also { source = it }
-        if (src == null) { State.error = L.t("Escribe tu cuenta de LibreLinkUp.", "Enter your LibreLinkUp account."); return }
+        if (src == null) { State.error = L.t("Escribe tu cuenta en Configuración.", "Enter your account in Settings."); return }
         // Margen de 5 s: la alarma puede adelantarse un poco.
         if (System.currentTimeMillis() < nextFetch - 5_000) return
         var wait = 60_000L
@@ -184,9 +184,7 @@ class GlucoseService : Service() {
     }
 
     private fun newSource(): GlucoseSource? {
-        if (prefs.demo) return DemoSource()
-        val password = prefs.password
-        return if (prefs.email.isNotEmpty() && password.isNotEmpty()) LibreLinkUp(prefs.email, password) else null
+        return Sources.create(prefs)
     }
 
     private fun alarms() = getSystemService(AlarmManager::class.java)

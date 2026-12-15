@@ -28,14 +28,16 @@ class SettingsActivity : Activity() {
         header.addView(text(L.t("Configuración", "Settings"), 21f, bold = true).apply { setPadding(dp(14), 0, 0, 0) })
         column.addView(header)
 
-        var card = column.card(L.t("Cuenta LibreLinkUp", "LibreLinkUp account"))
+        var card = column.card(L.t("Fuente de datos", "Data source"))
+        val labels = mutableMapOf<EditText, android.widget.TextView>()
         fun <T : View> add(view: T, into: LinearLayout = card): T {
             into.addView(view, LinearLayout.LayoutParams(-1, -2))
             return view
         }
         fun field(title: String, initial: String, type: Int, into: LinearLayout = card): EditText {
-            add(text(title, 12f, MUTED).apply { setPadding(dp(2), dp(8), 0, dp(4)) }, into)
+            val label = add(text(title, 12f, MUTED).apply { setPadding(dp(2), dp(8), 0, dp(4)) }, into)
             return add(EditText(this).apply {
+                labels[this] = label
                 inputType = type
                 setText(initial)
                 setSingleLine()
@@ -63,9 +65,35 @@ class SettingsActivity : Activity() {
         fun button(title: String, primary: Boolean = false, click: () -> Unit) =
             column.addView(pill(title, primary, click), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
 
+        val sources = listOf(Sources.LIBRE, Sources.DEXCOM, Sources.NIGHTSCOUT)
+        var source = sources.indexOf(prefs.source).coerceAtLeast(0)
+        var refresh = {}
+        val sourceButtons = mutableListOf<Button>()
+        for ((n, name) in listOf("Libre", "Dexcom", "Nightscout").withIndex()) sourceButtons.add(pill(name, n == source) {
+            source = n
+            sourceButtons.forEachIndexed { index, it -> it.highlight(index == n) }
+            refresh()
+        })
+        card.row(*sourceButtons.toTypedArray())
         val email = field(L.t("Correo", "Email"), prefs.email, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
         val password = field(L.t("Contraseña", "Password"), "", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
         if (prefs.hasPassword) password.hint = L.t("(guardada)", "(saved)")
+        val region = check(L.t("Dexcom fuera de EE. UU.", "Dexcom outside the US"), prefs.dexcomOutsideUs)
+        refresh = {
+            labels[email]!!.text = when (source) {
+                1 -> L.t("Usuario de Dexcom Share", "Dexcom Share username")
+                2 -> L.t("Dirección de Nightscout (https://…)", "Nightscout address (https://…)")
+                else -> L.t("Correo de LibreLinkUp", "LibreLinkUp email")
+            }
+            labels[password]!!.text = when (source) {
+                1 -> L.t("Contraseña de Dexcom", "Dexcom password")
+                2 -> L.t("API secret o token (opcional)", "API secret or token (optional)")
+                else -> L.t("Contraseña", "Password")
+            }
+            email.inputType = InputType.TYPE_CLASS_TEXT or (if (source == 2) InputType.TYPE_TEXT_VARIATION_URI else InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+            region.visibility = if (source == 1) View.VISIBLE else View.GONE
+        }
+        refresh()
 
         card = column.card(L.t("Umbrales (mg/dL) y tiempos", "Thresholds (mg/dL) and timing"))
         val limits = prefs.limits
@@ -106,6 +134,8 @@ class SettingsActivity : Activity() {
             }
             prefs.limits = new
             prefs.repeatMinutes = (repeat.text.toString().toIntOrNull() ?: 15).coerceIn(5, 120)
+            prefs.source = sources[source]
+            prefs.dexcomOutsideUs = region.isChecked
             prefs.email = email.text.toString().trim()
             if (password.text.isNotEmpty()) {
                 prefs.password = password.text.toString()

@@ -18,6 +18,44 @@ class CoreTest {
         assertEquals(98, snapshot.history.first().mgdl)
     }
 
+    @Test fun nightscoutEntries() {
+        val snap = NightscoutSource.parse("""[{"sgv":100,"date":1797000000000,"direction":"Flat"},{"sgv":110,"date":1797000300000,"direction":"FortyFiveUp"},{"type":"cal","date":1797000300000}]""")
+        assertEquals(110, snap.current.mgdl)
+        assertEquals(4, snap.current.trend)
+        assertEquals(1797000300000L, snap.current.timeMs)
+        assertEquals(listOf(100, 110), snap.history.map { it.mgdl })
+    }
+
+    @Test fun nightscoutAddresses() {
+        assertEquals("https://ns.example.com", NightscoutSource.baseOf(" ns.example.com/ "))
+        assertEquals("http://nightscout.local:1337", NightscoutSource.baseOf("http://nightscout.local:1337"))
+        assertEquals(null, NightscoutSource.baseOf("ftp://x"))
+        assertEquals(null, NightscoutSource.baseOf(""))
+    }
+
+    @Test fun dexcomReadings() {
+        val snap = DexcomShare.parse("""[{"ST":"Date(1797000300000)","WT":"Date(1)","Value":120,"Trend":"Flat"},{"ST":"Date(1797000000000)","Value":90,"Trend":4}]""")
+        assertEquals(120, snap.current.mgdl)
+        assertEquals(3, snap.current.trend)
+        assertEquals(1797000300000L, snap.current.timeMs)
+        assertEquals(3, snap.history.first().trend)
+    }
+
+    @Test fun emptyReadingsAreAnError() {
+        var failed = 0
+        for (run in listOf({ NightscoutSource.parse("[]") }, { DexcomShare.parse("[]") }, { NightscoutSource.parse("no json") })) {
+            try { run() } catch (e: LluError) { failed++ }
+        }
+        assertEquals(3, failed)
+    }
+
+    @Test fun trendNames() {
+        assertEquals(5, Sources.trendOf("DoubleUp"))
+        assertEquals(1, Sources.trendOf("SingleDown"))
+        assertEquals(0, Sources.trendOf("NotComputable"))
+        assertEquals("a94a8fe5ccb19ba61c4c0873d391e987982fbbd3", Sources.sha1("test"))
+    }
+
     @Test fun levelsAndStaleness() {
         val now = 100 * 60_000L
         assertEquals(Level.URGENT_LOW, Limits().level(Reading(55, now), now))

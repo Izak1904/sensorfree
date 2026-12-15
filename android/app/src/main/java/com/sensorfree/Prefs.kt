@@ -13,6 +13,11 @@ import javax.crypto.spec.GCMParameterSpec
 class Prefs(context: Context) {
     private val p = context.getSharedPreferences("sensorfree", Context.MODE_PRIVATE)
 
+    /** libre, dexcom o nightscout. En "email" va el correo, el usuario de Dexcom o la dirección de Nightscout. */
+    var source get() = p.getString("source", Sources.LIBRE)!!; set(v) = p.edit().putString("source", v).apply()
+    var dexcomOutsideUs get() = p.getBoolean("dexcomOus", false); set(v) = p.edit().putBoolean("dexcomOus", v).apply()
+    /** Clave del historial: no mezcla fuentes distintas con el mismo nombre de cuenta. */
+    val historyKey get() = if (source == Sources.LIBRE) email else "$source:$email"
     var email get() = p.getString("email", "")!!; set(v) = p.edit().putString("email", v).apply()
     var language get() = p.getString("language", "auto")!!; set(v) = p.edit().putString("language", v).apply()
     var acceptedTerms get() = p.getInt("terms", 0); set(v) = p.edit().putInt("terms", v).apply()
