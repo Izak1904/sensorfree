@@ -2,7 +2,11 @@
 
 [English](#english) · [Español](#español)
 
-[![Support me on Ko-fi / Apóyame en Ko-fi](https://img.shields.io/badge/%E2%98%95_Ko--fi-Support%20%2F%20Apoya%20el%20desarrollo-72a4f2)](https://ko-fi.com/M3U52CHAYW)
+<p align="center">
+  <a href="https://ko-fi.com/M3U52CHAYW"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi" height="48"></a>
+</p>
+<p align="center"><b>☕ Glucofree is free. If it helps you, you can support its development — voluntary, no extras or support in return.</b><br>
+<b>☕ Glucofree es gratis. Si te sirve, puedes apoyar su desarrollo — es voluntario y no da extras ni soporte.</b></p>
 
 ![Glucofree](docs/panel.png)
 
