@@ -41,7 +41,7 @@ In *Settings → Data source* choose:
 
 **Other measurements (Android).** In *Settings → Tabs* you can turn on heart rate, blood pressure, blood oxygen, temperature and weight. Each active one becomes a tab, shown in parallel with glucose. They are read from Health Connect (what your watch or devices write), only with your permission; SensorFree just displays them and raises no medical alerts.
 
-Dexcom Share and LibreLinkUp are unofficial interfaces and can change or stop working at any time. More sensors will follow.
+**Connectivity is not guaranteed.** Each company (Abbott, Dexcom, Tidepool, Google…) decides how and when it allows access to its data and can change or close it at any time without notice. If they do, SensorFree may show data late or stop working until an update is released. Always keep your sensor's official app.
 
 ### Set up your account
 The sensor sends data to the LibreLink app, which uploads it to Abbott's cloud. SensorFree reads it every minute.
@@ -107,7 +107,7 @@ En *Configuración → Fuente de datos* elige:
 
 **Otras mediciones (Android).** En *Configuración → Pestañas* puedes activar pulso, presión arterial, oxígeno en sangre, temperatura y peso. Cada una activa es una pestaña, en paralelo con la glucosa. Se leen de Health Connect (lo que escriben tu reloj o tus aparatos), solo con tu permiso; SensorFree las muestra y no da alertas médicas.
 
-Dexcom Share y LibreLinkUp son interfaces no oficiales y pueden cambiar o dejar de funcionar en cualquier momento. Vendrán más sensores.
+**La conectividad no está garantizada.** Cada empresa (Abbott, Dexcom, Tidepool, Google…) decide cómo y cuándo permite el acceso a sus datos y puede cambiarlo o cerrarlo en cualquier momento y sin avisar. Si lo hacen, SensorFree puede mostrar datos con retraso o dejar de funcionar hasta que se publique una actualización. Mantén siempre la app oficial de tu sensor.
 
 ### Preparar la cuenta
 El sensor envía los datos a la app LibreLink, que los sube a la nube de Abbott. SensorFree los lee cada minuto.
