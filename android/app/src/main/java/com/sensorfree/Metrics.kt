@@ -286,16 +286,17 @@ class GadgetbridgeMetrics(private val context: android.content.Context, private 
     }
 
     /** Copia el archivo exportado a la caché; solo se vuelve a copiar si cambió. */
-    private fun copy(): java.io.File? {
+    private fun copy(): java.io.File? = synchronized(PACKAGES) {
+        // La pantalla, la búsqueda de pestañas vacías y el envío al PC leen a la vez: solo copia uno.
         val uri = android.net.Uri.parse(prefs.gbFile)
         val target = java.io.File(context.cacheDir, "gadgetbridge.db")
         val stamp = context.contentResolver.query(uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED, android.provider.DocumentsContract.Document.COLUMN_SIZE), null, null, null)
             ?.use { if (it.moveToFirst()) "${it.getLong(0)}-${it.getLong(1)}" else null }
         val marker = java.io.File(context.cacheDir, "gadgetbridge.stamp")
-        if (target.exists() && stamp != null && marker.exists() && marker.readText() == "$uri $stamp") return target
-        context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } } ?: return null
+        if (target.exists() && stamp != null && marker.exists() && marker.readText() == "$uri $stamp") return@synchronized target
+        context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } } ?: return@synchronized null
         if (stamp != null) marker.writeText("$uri $stamp") else marker.delete()
-        return target
+        target
     }
 
     companion object {

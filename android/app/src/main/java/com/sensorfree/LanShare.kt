@@ -109,7 +109,7 @@ class LanPayload(private val context: Context, private val prefs: Prefs) {
             val read = runCatching { Metrics.readWithBackup(context, prefs, v, now - MONTH, now) }.getOrNull()
             if (!read.isNullOrEmpty()) cache[v] = read
             val all = cache[v].orEmpty()
-            if (all.isEmpty() && v !in prefs.metrics) continue
+            if (all.isEmpty()) continue
             val (old, recent) = all.partition { it.timeMs < now - DAY }
             val samples = JSONArray()
             (Metrics.downsample(old, 500) + Metrics.downsample(recent, 300))

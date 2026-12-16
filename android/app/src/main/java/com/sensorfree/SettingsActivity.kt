@@ -42,8 +42,8 @@ class SettingsActivity : Activity() {
         })
         card.row(*healthButtons.toTypedArray())
         card.addView(text(L.t(
-            "Cada medición activada aparece como una pestaña en la pantalla principal. Presión, peso y sueño siempre vienen de Health Connect; pulso en reposo, estrés y variabilidad solo de Gadgetbridge. Con Gadgetbridge, SensorFree te pedirá instalarlo.",
-            "Each measurement you turn on appears as a tab on the main screen. Blood pressure, weight and sleep always come from Health Connect; resting heart rate, stress and variability only from Gadgetbridge. With Gadgetbridge, SensorFree will ask you to install it."
+            "Cada medición activada aparece como una pestaña en la pantalla principal cuando tiene datos. Presión, peso y sueño siempre vienen de Health Connect; pulso en reposo, estrés y variabilidad solo de Gadgetbridge. Con Gadgetbridge, SensorFree te pedirá instalarlo.",
+            "Each measurement you turn on appears as a tab on the main screen once it has data. Blood pressure, weight and sleep always come from Health Connect; resting heart rate, stress and variability only from Gadgetbridge. With Gadgetbridge, SensorFree will ask you to install it."
         ), 12f, MUTED).apply { setPadding(0, dp(8), 0, 0) })
 
         card.addView(pill(L.t("Asistente: conectar reloj Huawei", "Guide: connect a Huawei watch")) {

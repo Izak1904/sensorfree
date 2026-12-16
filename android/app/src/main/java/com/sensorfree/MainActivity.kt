@@ -42,11 +42,15 @@ class MainActivity : Activity() {
     private var tab = "glucose"
     private var tabsKey = ""
     private var metricRefreshAt = 0L
+    /** Mediciones activadas que se pueden leer pero no tienen nada en 30 días: su pestaña no se muestra. */
+    private var emptyTabs = emptySet<Vital>()
+    private var emptyCheckAt = 0L
 
     private val refresh = object : Runnable {
         override fun run() {
             showState()
             stats.refresh()
+            findEmptyTabs()
             if (tab != "glucose" && System.currentTimeMillis() >= metricRefreshAt) { metricTabs[Vital.byId(tab)]?.load(); metricRefreshAt = System.currentTimeMillis() + 60_000 }
             handler.postDelayed(this, 2000)
         }
@@ -110,9 +114,37 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Las pestañas aparecen solo para lo que está activado en la configuración. */
+    /**
+     * Busca cada 5 minutos (y al volver a la app) qué pestañas no tienen datos. Si falta un permiso o
+     * una app, la pestaña se queda, porque desde ella se arregla.
+     */
+    private fun findEmptyTabs() {
+        val now = System.currentTimeMillis()
+        if (now < emptyCheckAt) return
+        emptyCheckAt = now + 300_000
+        val metrics = prefs.metrics.toList()
+        Thread {
+            val empty = metrics.filter { v ->
+                runCatching {
+                    Metrics.provider(this, prefs, v).status(listOf(v)) == MetricStatus.READY &&
+                        Metrics.readWithBackup(this, prefs, v, now - 30 * HistoryStore.DAY_MS, now).isEmpty()
+                }.getOrDefault(false)
+            }.toSet()
+            runOnUiThread {
+                if (empty == emptyTabs || isFinishing || isDestroyed) return@runOnUiThread
+                emptyTabs = empty
+                val before = tab
+                buildTabs()
+                if (tab != before) onTab()
+            }
+        }.start()
+    }
+
+    /** Las pestañas aparecen solo para lo que está activado en la configuración y tiene datos. */
     private fun buildTabs() {
-        val tabs = (if (prefs.glucoseOn) listOf("glucose") else emptyList()) + prefs.metrics.map { it.id }
+        val glucose = if (prefs.glucoseOn) listOf("glucose") else emptyList()
+        // Si no quedara ninguna pestaña, se muestran todas las activadas.
+        val tabs = (glucose + prefs.metrics.filter { it !in emptyTabs }.map { it.id }).ifEmpty { prefs.metrics.map { it.id } }
         val key = tabs.joinToString(",")
         if (tab !in tabs) tab = tabs.firstOrNull() ?: "glucose"
         if (key != tabsKey) {
@@ -358,6 +390,7 @@ class MainActivity : Activity() {
             recreate()
             return
         }
+        emptyCheckAt = 0
         buildTabs()
         if (tab != "glucose") onTab()
         stats.refresh(true)

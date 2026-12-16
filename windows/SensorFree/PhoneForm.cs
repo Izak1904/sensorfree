@@ -154,10 +154,11 @@ sealed class PhoneForm : Form
                 var readings = _data.Glucose.Where(r => r.TimeUtc >= from).Select(r => new PhoneSample(r.TimeUtc, r.Mgdl, 0)).ToList();
                 Chart(readings, from, to, v => _settings.Format((int)Math.Round(v)), false, false);
             }
-            foreach (var series in _data.Health)
+            // Lo que no tiene ninguna medición no se muestra; aparece solo cuando el teléfono lo mande.
+            var health = _data.Health.Where(h => h.Samples.Count > 0).ToList();
+            foreach (var series in health)
             {
                 var (name, unit, _) = PhoneLink.Describe(series.Id);
-                if (series.Samples.Count == 0) { Say($"{name}: " + L.t("sin mediciones", "no measurements"), color: Draw.Muted); continue; }
                 var last = series.Samples[^1];
                 var paired = series.Id == "bp";
                 var daily = series.Id is "steps" or "sleep";
@@ -167,8 +168,8 @@ sealed class PhoneForm : Form
                 var since = daily && _days == 1 ? to.AddDays(-7) : from;
                 Chart(series.Samples.Where(s => s.TimeUtc >= since).ToList(), since, to, F, daily, paired);
             }
-            if (_data.Glucose.Count == 0 && _data.Health.Count == 0)
-                Say(L.t("El teléfono no envía nada todavía: activa pestañas en su configuración.", "The phone sends nothing yet: turn on tabs in its settings."), color: Draw.Muted);
+            if (_data.Glucose.Count == 0 && health.Count == 0)
+                Say(L.t("El teléfono todavía no tiene mediciones que enviar.", "The phone has no measurements to send yet."), color: Draw.Muted);
         }
         Press(L.t("Desemparejar", "Unpair"), () =>
         {

@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.6.1 — 2026-12-16
+- Measurements with no data are no longer shown: neither their tab on Android nor their block on Windows. They come back by themselves when a watch or device provides them. / Las mediciones sin datos ya no se muestran: ni su pestaña en Android ni su bloque en Windows. Vuelven solas cuando un reloj o aparato las entrega.
+
 ## 2.6.0 — 2026-12-16
 - **Share with my PC**: the phone can send its glucose and health measurements (everything it has permission to read, last 30 days, with graphs on the PC) to SensorFree for Windows on the same Wi-Fi network. If the phone does not answer, the PC reads your account from the cloud as usual. Pair once with a 12-character code; data is encrypted and nothing goes through the internet. On Windows: tray icon → My phone… / **Compartir con mi PC**: el teléfono puede enviar su glucosa y mediciones de salud (todo lo que tiene permiso para leer, últimos 30 días, con gráficas en el PC) a SensorFree para Windows en la misma red Wi-Fi. Si el teléfono no responde, el PC lee tu cuenta en la nube como siempre. Se empareja una vez con un código de 12 caracteres; los datos van cifrados y nada pasa por internet. En Windows: icono → Mi teléfono…
 
