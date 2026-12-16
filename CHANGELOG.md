@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.6.2 — 2026-12-16
+- Android: **resting heart rate** is now also read from Health Connect (what apps such as Google Fit or Gadgetbridge write there), not only from the Gadgetbridge file. / Android: el **pulso en reposo** ahora también se lee de Health Connect (lo que escriben apps como Google Fit o Gadgetbridge), no solo del archivo de Gadgetbridge.
+
 ## 2.6.1 — 2026-12-16
 - Measurements with no data are no longer shown: neither their tab on Android nor their block on Windows. They come back by themselves when a watch or device provides them. / Las mediciones sin datos ya no se muestran: ni su pestaña en Android ni su bloque en Windows. Vuelven solas cuando un reloj o aparato las entrega.
 

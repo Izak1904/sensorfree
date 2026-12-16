@@ -182,7 +182,8 @@ class CoreTest {
     }
 
     @Test fun vitalSources() {
-        assertTrue(Vital.HRV.gbOnly && Vital.STRESS.gbOnly && Vital.RESTING.gbOnly)
+        assertTrue(Vital.HRV.gbOnly && Vital.STRESS.gbOnly)
+        assertFalse(Vital.RESTING.gbOnly || Vital.RESTING.hcOnly)
         assertTrue(Vital.PRESSURE.hcOnly && Vital.WEIGHT.hcOnly && Vital.SLEEP.hcOnly)
         assertFalse(Vital.STEPS.gbOnly || Vital.STEPS.hcOnly)
         assertEquals("7:30", Vital.SLEEP.format(7.5))

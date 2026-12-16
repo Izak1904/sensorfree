@@ -10,7 +10,7 @@ enum class Vital(val id: String, private val es: String, private val en: String,
     OXYGEN("spo2", "Oxígeno en sangre", "Blood oxygen", "%", 0),
     TEMPERATURE("temp", "Temperatura", "Temperature", "°C", 1),
     WEIGHT("weight", "Peso", "Weight", "kg", 1),
-    // Estas tres solo las trae Gadgetbridge (relojes Huawei y otros).
+    // El reposo puede venir de Health Connect o de Gadgetbridge; estrés y variabilidad, solo de Gadgetbridge.
     RESTING("rhr", "Pulso en reposo", "Resting heart rate", "bpm", 0),
     STRESS("stress", "Estrés", "Stress", "/100", 0),
     HRV("hrv", "Variabilidad cardíaca", "Heart rate variability", "ms", 0),
@@ -19,7 +19,7 @@ enum class Vital(val id: String, private val es: String, private val en: String,
 
     val unit get() = if (this == STEPS) L.t("pasos", "steps") else rawUnit
     /** Solo se leen de Gadgetbridge. */
-    val gbOnly get() = this == RESTING || this == STRESS || this == HRV
+    val gbOnly get() = this == STRESS || this == HRV
     /** Solo se leen de Health Connect. */
     val hcOnly get() = this == PRESSURE || this == WEIGHT || this == SLEEP
 
@@ -71,7 +71,7 @@ object Metrics {
         return if (list.isEmpty() && usesBackup(prefs, v)) GadgetbridgeMetrics(context, prefs).read(v, from, to) else list
     }
 
-    fun usesBackup(prefs: Prefs, v: Vital) = v == Vital.TEMPERATURE && !viaGadgetbridge(v, prefs) && !prefs.demo && prefs.gbFile.isNotEmpty()
+    fun usesBackup(prefs: Prefs, v: Vital) = (v == Vital.TEMPERATURE || v == Vital.RESTING) && !viaGadgetbridge(v, prefs) && !prefs.demo && prefs.gbFile.isNotEmpty()
 
     fun provider(context: android.content.Context, prefs: Prefs, v: Vital): MetricProvider = when {
         prefs.demo -> DemoMetrics()
@@ -169,7 +169,12 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
                     r.records.forEach { out.add(Sample(it.time.toEpochMilli(), it.temperature.inCelsius)) }
                     token = r.pageToken
                 }
-                Vital.RESTING, Vital.STRESS, Vital.HRV, Vital.STEPS -> return@runBlocking emptyList()
+                Vital.STRESS, Vital.HRV, Vital.STEPS -> return@runBlocking emptyList()
+                Vital.RESTING -> {
+                    val r = client.readRecords(androidx.health.connect.client.request.ReadRecordsRequest(androidx.health.connect.client.records.RestingHeartRateRecord::class, range, pageSize = 5000, pageToken = token))
+                    r.records.forEach { out.add(Sample(it.time.toEpochMilli(), it.beatsPerMinute.toDouble())) }
+                    token = r.pageToken
+                }
                 Vital.SLEEP -> {
                     val r = client.readRecords(androidx.health.connect.client.request.ReadRecordsRequest(androidx.health.connect.client.records.SleepSessionRecord::class, range, pageSize = 1000, pageToken = token))
                     r.records.forEach { rec ->
@@ -186,6 +191,8 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
             }
         } while (token != null && ++pages < 20)
         if (metric == Vital.SLEEP) return@runBlocking Gb.sleepByDay(nights)
+        // Varias apps pueden anotar el reposo el mismo día: se muestra el último.
+        if (metric == Vital.RESTING) return@runBlocking Gb.dailyLast(out.sortedBy { it.timeMs })
         out.sortedBy { it.timeMs }
     }
 
@@ -223,6 +230,7 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
                     Vital.WEIGHT -> androidx.health.connect.client.records.WeightRecord::class
                     Vital.STEPS -> androidx.health.connect.client.records.StepsRecord::class
                     Vital.SLEEP -> androidx.health.connect.client.records.SleepSessionRecord::class
+                    Vital.RESTING -> androidx.health.connect.client.records.RestingHeartRateRecord::class
                     else -> throw IllegalArgumentException(it.id)
                 }
             )
