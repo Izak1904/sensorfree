@@ -163,7 +163,7 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
             var list: List<Sample> = emptyList()
             var error: String? = null
             try {
-                status = provider.status(prefs.metrics.filter { Metrics.viaGadgetbridge(it, prefs) == gb })
+                status = provider.status(listOf(metric))
                 if (status == MetricStatus.READY) list = provider.read(metric, now - 30L * 24 * 3_600_000, now)
             } catch (e: Exception) {
                 status = MetricStatus.READY
@@ -173,7 +173,8 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
                 if (mine != generation || activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 current = status
                 granted = status == MetricStatus.READY
-                all = list
+                // Los totales diarios se fechan a mediodía; antes de esa hora, el de hoy se muestra como de ahora.
+                all = list.map { if (it.timeMs > now) it.copy(timeMs = now) else it }
                 graph.from = now - span
                 graph.to = now
                 show(error)

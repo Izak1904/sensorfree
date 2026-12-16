@@ -2,6 +2,11 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.4.0 — 2026-12-16
+- **Sleep tab (Android)**, read from Health Connect. / **Pestaña de sueño (Android)**, leída de Health Connect.
+- **Steps** can now be read from Health Connect (they were only read from Gadgetbridge). This brings in what the Huawei Health app shares. / Los **pasos** ya se pueden leer de Health Connect (antes solo de Gadgetbridge). Así llega lo que comparte la app Salud de Huawei.
+- Each tab now asks only for its own permission. / Cada pestaña pide ahora solo su propio permiso.
+
 ## 2.3.0 — 2026-12-15
 - **Huawei watch via Gadgetbridge (Android)**: Gadgetbridge is a separate free open-source app that connects to the watch. SensorFree asks you to install it and then reads the file it exports. New tabs: resting heart rate, stress, heart rate variability and steps; heart rate, oxygen and temperature can also come from it (Settings → Tabs). Beta: not tested with a real watch. / **Reloj Huawei con Gadgetbridge (Android)**: Gadgetbridge es una app aparte, gratuita y abierta, que se conecta al reloj. SensorFree te pide instalarla y luego lee el archivo que exporta. Pestañas nuevas: pulso en reposo, estrés, variabilidad cardíaca y pasos; pulso, oxígeno y temperatura también pueden venir de ahí (Configuración → Pestañas). Beta: no probado con un reloj real.
 - The legal notice is updated and shown again once. / El aviso legal se actualiza y se muestra otra vez una vez.

@@ -33,7 +33,7 @@ class SettingsActivity : Activity() {
         val metricSwitches = Vital.values().associateWith { m ->
             Switch(this).apply { text = m.title; isChecked = m in prefs.metrics; textSize = 15f; setPadding(0, dp(12), 0, dp(12)); card.addView(this, LinearLayout.LayoutParams(-1, -2)) }
         }
-        card.addView(text(L.t("Pulso, oxígeno y temperatura se leen de:", "Heart rate, oxygen and temperature are read from:"), 12f, MUTED).apply { setPadding(dp(2), dp(8), 0, dp(4)) })
+        card.addView(text(L.t("Pulso, oxígeno, temperatura y pasos se leen de:", "Heart rate, oxygen, temperature and steps are read from:"), 12f, MUTED).apply { setPadding(dp(2), dp(8), 0, dp(4)) })
         var health = if (prefs.healthSource == Prefs.GADGETBRIDGE) 1 else 0
         val healthButtons = mutableListOf<Button>()
         for ((n, name) in listOf("Health Connect", L.t("Gadgetbridge (reloj Huawei)", "Gadgetbridge (Huawei watch)")).withIndex()) healthButtons.add(pill(name, n == health) {
@@ -42,8 +42,8 @@ class SettingsActivity : Activity() {
         })
         card.row(*healthButtons.toTypedArray())
         card.addView(text(L.t(
-            "Cada medición activada aparece como una pestaña en la pantalla principal. Presión y peso siempre vienen de Health Connect; pulso en reposo, estrés, variabilidad y pasos solo de Gadgetbridge. Con Gadgetbridge, SensorFree te pedirá instalarlo.",
-            "Each measurement you turn on appears as a tab on the main screen. Blood pressure and weight always come from Health Connect; resting heart rate, stress, variability and steps only from Gadgetbridge. With Gadgetbridge, SensorFree will ask you to install it."
+            "Cada medición activada aparece como una pestaña en la pantalla principal. Presión, peso y sueño siempre vienen de Health Connect; pulso en reposo, estrés y variabilidad solo de Gadgetbridge. Con Gadgetbridge, SensorFree te pedirá instalarlo.",
+            "Each measurement you turn on appears as a tab on the main screen. Blood pressure, weight and sleep always come from Health Connect; resting heart rate, stress and variability only from Gadgetbridge. With Gadgetbridge, SensorFree will ask you to install it."
         ), 12f, MUTED).apply { setPadding(0, dp(8), 0, 0) })
 
         card = column.card(L.t("Fuente de datos", "Data source"))

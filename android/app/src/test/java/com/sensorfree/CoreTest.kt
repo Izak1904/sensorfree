@@ -182,8 +182,16 @@ class CoreTest {
     }
 
     @Test fun vitalSources() {
-        assertTrue(Vital.STEPS.gbOnly && Vital.HRV.gbOnly && Vital.STRESS.gbOnly && Vital.RESTING.gbOnly)
-        assertTrue(Vital.PRESSURE.hcOnly && Vital.WEIGHT.hcOnly)
+        assertTrue(Vital.HRV.gbOnly && Vital.STRESS.gbOnly && Vital.RESTING.gbOnly)
+        assertTrue(Vital.PRESSURE.hcOnly && Vital.WEIGHT.hcOnly && Vital.SLEEP.hcOnly)
+        assertFalse(Vital.STEPS.gbOnly || Vital.STEPS.hcOnly)
+        assertEquals("7:30", Vital.SLEEP.format(7.5))
+        val h = 3_600_000L
+        val start = 1_700_000_000_000L
+        // Dos apps anotan la misma noche (8 h) y una marca 1 h despierto en la otra mitad.
+        val night = Night(start, start + 8 * h, listOf(start + 2 * h to start + 3 * h))
+        assertEquals(7.0, Gb.sleepByDay(listOf(night)).single().a, 0.001)
+        assertEquals(7.0, Gb.sleepByDay(listOf(night, night)).single().a, 0.001)
         assertFalse(Vital.HEART.gbOnly || Vital.HEART.hcOnly)
         assertEquals(Vital.STRESS, Vital.byId("stress"))
     }

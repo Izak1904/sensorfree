@@ -10,17 +10,18 @@ enum class Vital(val id: String, private val es: String, private val en: String,
     OXYGEN("spo2", "Oxígeno en sangre", "Blood oxygen", "%", 0),
     TEMPERATURE("temp", "Temperatura", "Temperature", "°C", 1),
     WEIGHT("weight", "Peso", "Weight", "kg", 1),
-    // Estas cuatro solo las trae Gadgetbridge (relojes Huawei y otros).
+    // Estas tres solo las trae Gadgetbridge (relojes Huawei y otros).
     RESTING("rhr", "Pulso en reposo", "Resting heart rate", "bpm", 0),
     STRESS("stress", "Estrés", "Stress", "/100", 0),
     HRV("hrv", "Variabilidad cardíaca", "Heart rate variability", "ms", 0),
-    STEPS("steps", "Pasos", "Steps", "", 0);
+    STEPS("steps", "Pasos", "Steps", "", 0),
+    SLEEP("sleep", "Sueño", "Sleep", "h", 1);
 
     val unit get() = if (this == STEPS) L.t("pasos", "steps") else rawUnit
     /** Solo se leen de Gadgetbridge. */
-    val gbOnly get() = this == RESTING || this == STRESS || this == HRV || this == STEPS
+    val gbOnly get() = this == RESTING || this == STRESS || this == HRV
     /** Solo se leen de Health Connect. */
-    val hcOnly get() = this == PRESSURE || this == WEIGHT
+    val hcOnly get() = this == PRESSURE || this == WEIGHT || this == SLEEP
 
     val title get() = L.t(es, en)
     /** La presión lleva dos valores: máxima y mínima. */
@@ -35,7 +36,8 @@ enum class Vital(val id: String, private val es: String, private val en: String,
 data class Sample(val timeMs: Long, val a: Double, val b: Double = 0.0)
 
 fun Vital.format(value: Double): String =
-    if (decimals == 0 || value == Math.rint(value) && this == Vital.OXYGEN) "%.0f".format(value) else "%.${decimals}f".format(value)
+    if (this == Vital.SLEEP) Math.round(value * 60).let { "%d:%02d".format(it / 60, it % 60) }
+    else if (decimals == 0 || value == Math.rint(value) && this == Vital.OXYGEN) "%.0f".format(value) else "%.${decimals}f".format(value)
 
 fun Vital.format(s: Sample): String = if (paired) "${format(s.a)}/${format(s.b)}" else format(s.a)
 
@@ -92,6 +94,7 @@ class DemoMetrics : MetricProvider {
             Vital.WEIGHT, Vital.RESTING, Vital.STEPS -> 24 * 60 * 60_000L
             Vital.STRESS -> 60 * 60_000L
             Vital.HRV -> 6 * 60 * 60_000L
+            Vital.SLEEP -> 24 * 60 * 60_000L
         }
         val out = mutableListOf<Sample>()
         var t = (from / step) * step
@@ -109,6 +112,7 @@ class DemoMetrics : MetricProvider {
                 Vital.STRESS -> Sample(t, (35.0 + 18 * wave).coerceIn(1.0, 99.0))
                 Vital.HRV -> Sample(t, 48.0 + 12 * wave)
                 Vital.STEPS -> Sample(t, 7500.0 + 2500 * wave)
+                Vital.SLEEP -> Sample(t, 7.0 + 0.7 * wave)
             })
             t += step
         }
@@ -129,6 +133,8 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
     }
 
     override fun read(metric: Vital, from: Long, to: Long): List<Sample> = kotlinx.coroutines.runBlocking {
+        if (metric == Vital.STEPS) return@runBlocking dailySteps(from, to)
+        val nights = mutableListOf<Night>()
         val range = androidx.health.connect.client.time.TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))
         val out = mutableListOf<Sample>()
         var token: String? = null
@@ -156,6 +162,14 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
                     token = r.pageToken
                 }
                 Vital.RESTING, Vital.STRESS, Vital.HRV, Vital.STEPS -> return@runBlocking emptyList()
+                Vital.SLEEP -> {
+                    val r = client.readRecords(androidx.health.connect.client.request.ReadRecordsRequest(androidx.health.connect.client.records.SleepSessionRecord::class, range, pageSize = 1000, pageToken = token))
+                    r.records.forEach { rec ->
+                        val awake = rec.stages.filter { it.stage in AWAKE }.map { it.startTime.toEpochMilli() to it.endTime.toEpochMilli() }
+                        nights.add(Night(rec.startTime.toEpochMilli(), rec.endTime.toEpochMilli(), awake))
+                    }
+                    token = r.pageToken
+                }
                 Vital.WEIGHT -> {
                     val r = client.readRecords(androidx.health.connect.client.request.ReadRecordsRequest(androidx.health.connect.client.records.WeightRecord::class, range, pageSize = 5000, pageToken = token))
                     r.records.forEach { out.add(Sample(it.time.toEpochMilli(), it.weight.inKilograms)) }
@@ -163,10 +177,32 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
                 }
             }
         } while (token != null && ++pages < 6)
+        if (metric == Vital.SLEEP) return@runBlocking Gb.sleepByDay(nights)
         out.sortedBy { it.timeMs }
     }
 
+    /** Total de pasos de cada día. Health Connect no cuenta dos veces lo que escriben varias apps. */
+    private suspend fun dailySteps(from: Long, to: Long): List<Sample> {
+        val zone = java.time.ZoneId.systemDefault()
+        val start = Instant.ofEpochMilli(from).atZone(zone).toLocalDate().atStartOfDay()
+        val end = java.time.LocalDateTime.ofInstant(Instant.ofEpochMilli(to), zone)
+        val total = androidx.health.connect.client.records.StepsRecord.COUNT_TOTAL
+        return client.aggregateGroupByPeriod(
+            androidx.health.connect.client.request.AggregateGroupByPeriodRequest(
+                setOf(total), androidx.health.connect.client.time.TimeRangeFilter.between(start, end), java.time.Period.ofDays(1)
+            )
+        ).mapNotNull { day ->
+            day.result[total]?.let { Sample(day.startTime.plusHours(12).atZone(zone).toInstant().toEpochMilli(), it.toDouble()) }
+        }
+    }
+
     companion object {
+        /** Fases de una sesión en las que la persona no dormía. */
+        private val AWAKE = setOf(
+            androidx.health.connect.client.records.SleepSessionRecord.STAGE_TYPE_AWAKE,
+            androidx.health.connect.client.records.SleepSessionRecord.STAGE_TYPE_OUT_OF_BED,
+            androidx.health.connect.client.records.SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED
+        )
         const val PACKAGE = "com.google.android.apps.healthdata"
 
         fun permissions(metrics: Collection<Vital>): Set<String> = metrics.filter { !it.gbOnly }.map {
@@ -177,6 +213,8 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
                     Vital.OXYGEN -> androidx.health.connect.client.records.OxygenSaturationRecord::class
                     Vital.TEMPERATURE -> androidx.health.connect.client.records.BodyTemperatureRecord::class
                     Vital.WEIGHT -> androidx.health.connect.client.records.WeightRecord::class
+                    Vital.STEPS -> androidx.health.connect.client.records.StepsRecord::class
+                    Vital.SLEEP -> androidx.health.connect.client.records.SleepSessionRecord::class
                     else -> throw IllegalArgumentException(it.id)
                 }
             )
@@ -266,6 +304,9 @@ class GadgetbridgeMetrics(private val context: android.content.Context, private 
     }
 }
 
+/** Una sesión de sueño y los ratos despierto dentro de ella. */
+data class Night(val start: Long, val end: Long, val awake: List<Pair<Long, Long>> = emptyList())
+
 /** Utilidades puras para los datos de Gadgetbridge (se prueban sin teléfono). */
 object Gb {
     /** Segundos o milisegundos: un tiempo menor que 100 000 000 000 se toma como segundos. */
@@ -275,6 +316,22 @@ object Gb {
         val c = java.util.Calendar.getInstance().apply { timeInMillis = ms; set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
         return c.timeInMillis
     }
+
+    /** Horas dormidas por día (el día en que se despierta). Si dos apps anotan la misma noche, se cuenta una vez. */
+    fun sleepByDay(nights: List<Night>): List<Sample> =
+        nights.groupBy { dayStart(it.end) }.toSortedMap().map { (day, list) ->
+            val asleep = list.flatMap { n ->
+                var from = n.start
+                val parts = mutableListOf<Pair<Long, Long>>()
+                for ((a, b) in n.awake.sortedBy { it.first }) { if (a > from) parts.add(from to a); from = maxOf(from, b) }
+                if (n.end > from) parts.add(from to n.end)
+                parts
+            }.sortedBy { it.first }
+            var total = 0L
+            var reached = Long.MIN_VALUE
+            for ((a, b) in asleep) { if (b > reached) { total += b - maxOf(a, reached); reached = b } }
+            Sample(day, total / 3_600_000.0)
+        }
 
     /** Una suma por día (por ejemplo, los pasos). */
     fun dailySum(samples: List<Sample>): List<Sample> =
