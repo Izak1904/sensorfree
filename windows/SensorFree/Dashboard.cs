@@ -9,7 +9,7 @@ namespace SensorFree;
 /// La ventana principal: un panel oscuro sin marco junto a la bandeja. Arriba la lectura y la gráfica;
 /// abajo, resumen, análisis y día a día. Todo se pinta en coordenadas lógicas y se escala a la pantalla.
 /// </summary>
-sealed class MainForm : Form
+sealed partial class MainForm : Form
 {
     public static readonly Size Logical = new(1100, 736);
     static readonly int[] Periods = [1, 7, 14, 30, 90];
@@ -26,7 +26,7 @@ sealed class MainForm : Form
     readonly Func<HistoryStore> _history;
     readonly Func<(Snapshot? Snapshot, string? Error)> _state;
     readonly Func<string> _sensor;
-    readonly Action _configure;
+    readonly Action _configure, _pair;
     readonly GraphWindow _view = new();
     readonly List<(RectangleF Area, Action Click)> _hits = [];
 
@@ -43,9 +43,9 @@ sealed class MainForm : Form
     /// <summary>Cuándo se ocultó, para que el clic que la cierra no la vuelva a abrir.</summary>
     public DateTime HiddenAt { get; private set; } = DateTime.MinValue;
 
-    public MainForm(Settings settings, Func<HistoryStore> history, Func<(Snapshot?, string?)> state, Func<string> sensor, Action configure)
+    public MainForm(Settings settings, Func<HistoryStore> history, Func<(Snapshot?, string?)> state, Func<string> sensor, Action configure, Action pair)
     {
-        (_settings, _history, _state, _sensor, _configure) = (settings, history, state, sensor, configure);
+        (_settings, _history, _state, _sensor, _configure, _pair) = (settings, history, state, sensor, configure, pair);
         Text = "SensorFree";
         Icon = Draw.TrayIcon("G", Level.InRange, 32);
         FormBorderStyle = FormBorderStyle.None;
@@ -265,7 +265,7 @@ sealed class MainForm : Form
         Reading(g);
         Graph(g);
 
-        string[] tabs = [L.t("Resumen", "Summary"), L.t("Análisis", "Analysis"), L.t("Día a día", "Day by day")];
+        string[] tabs = [L.t("Resumen", "Summary"), L.t("Análisis", "Analysis"), L.t("Día a día", "Day by day"), L.t("Salud", "Health")];
         for (int i = 0; i < tabs.Length; i++)
         {
             int tab = i;
@@ -273,7 +273,9 @@ sealed class MainForm : Form
         }
         TextRight(g, L.t("Pulsa cualquier dato para ver qué significa · No es una app médica", "Click any figure to see what it means · Not a medical app"), 11, Muted, 1084, 336);
 
-        if (_stats is not { } s || _analysis is not { } a)
+        // Las mediciones del teléfono no dependen de que haya glucosa guardada.
+        if (Tab == 3) Health(g);
+        else if (_stats is not { } s || _analysis is not { } a)
         {
             Fill(g, new(16, ContentTop, 1068, 352), Card);
             Wrap(g, L.t("Todavía no hay lecturas guardadas en este periodo.", "No readings stored for this period yet."), 15, Muted, new(16, 520, 1068, 40), true);

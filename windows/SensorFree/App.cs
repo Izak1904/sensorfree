@@ -291,7 +291,7 @@ sealed class TrayApp : ApplicationContext
     void ShowMain()
     {
         if (_main is not { IsDisposed: false })
-            _main = new MainForm(_settings, () => _history, () => (_snapshot, _error), SensorText, Configure);
+            _main = new MainForm(_settings, () => _history, () => (_snapshot, _error), SensorText, Configure, ShowPhone);
         // Un segundo clic la cierra; el clic que ya la cerró al quitarle el foco no la reabre.
         if (_main.Visible) { _main.Hide(); return; }
         if (DateTime.UtcNow - _main.HiddenAt < TimeSpan.FromMilliseconds(300)) return;

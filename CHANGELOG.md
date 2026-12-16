@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.8.0 — 2026-12-16
+- Windows: the main panel has a new **Health** tab with the measurements from your paired phone (heart rate, oxygen, temperature, weight, stress, steps…), following the period chosen at the top (up to 30 days). / Windows: el panel principal tiene una nueva pestaña **Salud** con las mediciones de tu teléfono emparejado (pulso, oxígeno, temperatura, peso, estrés, pasos…), según el periodo elegido arriba (hasta 30 días).
+
 ## 2.7.0 — 2026-12-16
 - **Pairing without typing**: open “Share with my PC” on the phone and “My phone…” on the PC; the PC finds the phone by itself, both show the same number and you accept on the phone. Typing the code still works. Both apps need this version. / **Emparejar sin escribir**: abre «Compartir con mi PC» en el teléfono y «Mi teléfono…» en el PC; el PC encuentra el teléfono solo, los dos muestran el mismo número y aceptas en el teléfono. Escribir el código sigue funcionando. Las dos apps necesitan esta versión.
 

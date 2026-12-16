@@ -29,8 +29,8 @@ if (args is ["--render", var folder])
         }
     });
     // La ventana principal, pestaña por pestaña.
-    using var form = new MainForm(s, () => history, () => (snap, null), () => "Sensor: demo", () => { });
-    string[] names = ["panel.png", "analisis.png", "dias.png"];
+    using var form = new MainForm(s, () => history, () => (snap, null), () => "Sensor: demo", () => { }, () => { });
+    string[] names = ["panel.png", "analisis.png", "dias.png", "salud.png"];
     for (int tab = 0; tab < names.Length; tab++)
     {
         form.Tab = tab;
