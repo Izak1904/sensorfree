@@ -59,6 +59,49 @@ for (int i = 0; i < 2; i++)
 Check("respaldo: si la nube pide esperar, se respeta", limited.Calls == 1);
 var phoneAccount = new Settings { Source = Sources.Phone, Email = "a@b.c", PreviousSource = Sources.Libre };
 Check("respaldo: mismo historial que la cuenta", phoneAccount.HistoryKey == "a@b.c" && new Settings { Source = Sources.Phone }.HistoryKey == "phone");
+// Emparejamiento automático: el mismo resultado que en Android, y un teléfono simulado que acepta o no.
+var (pairKey, pairNumber) = PhoneLink.PairKeys(Enumerable.Repeat((byte)1, 32).ToArray(), Enumerable.Repeat((byte)2, 91).ToArray(), Enumerable.Repeat((byte)3, 91).ToArray(), Enumerable.Repeat((byte)4, 16).ToArray());
+Check("emparejar: igual que en Android", Convert.ToHexStringLower(pairKey) == "aa61ef6a84ed31d6c84cd4de1c6757ccaa035e62046e9f11837a17fb87948d23" && pairNumber == "226624");
+var pairListener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+pairListener.Start();
+var pairPort = ((IPEndPoint)pairListener.LocalEndpoint).Port;
+var shownOnPhone = "";
+var pairPhone = Task.Run(async () =>
+{
+    static async Task Send(Stream s, byte[] body)
+    {
+        await s.WriteAsync(BitConverter.GetBytes(IPAddress.HostToNetworkOrder(body.Length)));
+        await s.WriteAsync(body);
+    }
+    for (int i = 0; i < 3; i++) // acepta, rechaza, pantalla cerrada
+    {
+        using var c = await pairListener.AcceptTcpClientAsync();
+        var st = c.GetStream();
+        var hello = await PhoneLink.ReadFrameAsync(st, 256, default);
+        if (i == 2) continue;
+        using var mine = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        var phonePublic = mine.PublicKey.ExportSubjectPublicKeyInfo();
+        await Send(st, phonePublic);
+        var reveal = await PhoneLink.ReadFrameAsync(st, 256, default);
+        var pcPublic = reveal[..91];
+        Check("emparejar: el PC cumple lo comprometido", SHA256.HashData([.. pcPublic, .. reveal[91..], .. hello[36..]]).SequenceEqual(hello[4..36]));
+        using var theirs = ECDiffieHellman.Create();
+        theirs.ImportSubjectPublicKeyInfo(pcPublic, out _);
+        var (key, number) = PhoneLink.PairKeys(mine.DeriveKeyFromHash(theirs.PublicKey, HashAlgorithmName.SHA256), pcPublic, phonePublic, reveal[91..]);
+        shownOnPhone = number;
+        if (i == 0) await Send(st, PhoneLink.Seal(key, Encoding.ASCII.GetBytes("ABCDEFGH2345"), Encoding.ASCII.GetBytes("SF pair")));
+    }
+});
+var shownOnPc = "";
+var paired = await PhoneLink.PairAsync("127.0.0.1", "MI-PC", n => shownOnPc = n, pairPort);
+Check("emparejar: llega el código y el número coincide", paired == "ABCDEFGH2345" && shownOnPc.Length == 6 && shownOnPc == shownOnPhone);
+var rejected = false;
+try { await PhoneLink.PairAsync("127.0.0.1", "MI-PC", _ => { }, pairPort); }
+catch (LluException) { rejected = true; }
+Check("emparejar: sin aceptar no hay código", rejected);
+Check("emparejar: con la pantalla cerrada se reintenta", await PhoneLink.PairAsync("127.0.0.1", "MI-PC", _ => { }, pairPort) is null);
+await pairPhone;
+pairListener.Stop();
 // Migración desde la app anterior (Glucofree): copia los datos una sola vez y no pisa los nuevos.
 var tmp = Path.Combine(Path.GetTempPath(), "sf-migracion-" + Guid.NewGuid().ToString("N"));
 var oldDir = Path.Combine(tmp, "viejo"); var newDir = Path.Combine(tmp, "nuevo");

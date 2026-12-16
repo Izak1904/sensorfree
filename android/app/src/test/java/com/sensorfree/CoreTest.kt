@@ -213,5 +213,9 @@ class CoreTest {
         assertTrue(runCatching { Lan.open(Lan.key("ZZZZZZZZZZZZ"), sealed, Lan.REQUEST) }.isFailure)
         assertTrue(Lan.isLocal(java.net.InetAddress.getByName("10.0.0.5")))
         assertFalse(Lan.isLocal(java.net.InetAddress.getByName("8.8.8.8")))
+        // Emparejamiento automático: el mismo resultado que en Windows.
+        val (pairKey, number) = Lan.pairKeys(ByteArray(32) { 1 }, ByteArray(91) { 2 }, ByteArray(91) { 3 }, ByteArray(16) { 4 })
+        assertEquals("aa61ef6a84ed31d6c84cd4de1c6757ccaa035e62046e9f11837a17fb87948d23", pairKey.encoded.joinToString("") { "%02x".format(it) })
+        assertEquals("226624", number)
     }
 }

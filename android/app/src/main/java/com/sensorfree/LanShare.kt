@@ -10,6 +10,17 @@ import java.net.DatagramSocket
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.Socket
+import java.security.KeyFactory
+import java.security.KeyPairGenerator
+import java.security.MessageDigest
+import java.security.spec.ECGenParameterSpec
+import java.security.spec.X509EncodedKeySpec
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import javax.crypto.KeyAgreement
+import javax.crypto.Mac
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
@@ -54,6 +65,28 @@ object Lan {
         cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, 12))
         cipher.updateAAD(aad)
         return cipher.doFinal(sealed, 12, sealed.size - 12)
+    }
+
+    /** Pregunta en pantalla si se acepta el PC que pide emparejarse. */
+    fun interface PairPrompt { fun ask(pc: String, number: String, answer: (Boolean) -> Unit) }
+
+    /** Solo hay alguien a quien preguntar mientras «Compartir con mi PC» está abierta. */
+    @Volatile var prompt: PairPrompt? = null
+
+    val PAIR = "SF pair".toByteArray()
+    val PAIR_HELLO = "SFP1".toByteArray()
+
+    fun sha256(vararg parts: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").run { parts.forEach { update(it) }; digest() }
+
+    /** De lo acordado entre los dos: la clave para mandar el código y el número que se compara en ambas pantallas. */
+    fun pairKeys(secret: ByteArray, pcPublic: ByteArray, phonePublic: ByteArray, nonce: ByteArray): Pair<SecretKey, String> {
+        val transcript = sha256(pcPublic, phonePublic, nonce)
+        fun derive(label: String) = Mac.getInstance("HmacSHA256").run {
+            init(SecretKeySpec(secret, "HmacSHA256"))
+            doFinal(label.toByteArray() + transcript)
+        }
+        val number = java.nio.ByteBuffer.wrap(derive("SF pair sas")).int.toUInt() % 1_000_000u
+        return SecretKeySpec(derive("SF pair key"), "AES") to number.toString().padStart(6, '0')
     }
 
     val REQUEST = "SF1 req".toByteArray()
@@ -133,6 +166,7 @@ class LanServer(private val payload: () -> String, private val code: String) {
     @Volatile private var running = true
     private var server: ServerSocket? = null
     private var discovery: DatagramSocket? = null
+    private val pairing = AtomicBoolean(false)
 
     fun start() {
         Thread({
@@ -141,18 +175,21 @@ class LanServer(private val payload: () -> String, private val code: String) {
                 try {
                     val socket = ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(Lan.PORT)) }
                     server = socket
-                    while (running) socket.accept().use { client ->
+                    while (running) {
+                        val client = socket.accept()
+                        var handedOver = false
                         runCatching {
                             if (!Lan.isLocal(client.inetAddress)) return@runCatching
                             client.soTimeout = 5_000
-                            val input = DataInputStream(client.getInputStream())
-                            val size = input.readInt()
-                            if (size !in 29..256) return@runCatching
-                            val request = ByteArray(size).also { input.readFully(it) }
+                            val request = read(client, 29..256)
+                            if (request.size >= 36 && request.copyOf(4).contentEquals(Lan.PAIR_HELLO)) {
+                                handedOver = pair(client, request)
+                                return@runCatching
+                            }
                             if (String(Lan.open(key, request, Lan.REQUEST)) != "get") return@runCatching
-                            val answer = Lan.seal(key, payload().toByteArray(), Lan.responseAad(request))
-                            DataOutputStream(client.getOutputStream()).apply { writeInt(answer.size); write(answer); flush() }
+                            write(client, Lan.seal(key, payload().toByteArray(), Lan.responseAad(request)))
                         }
+                        if (!handedOver) runCatching { client.close() }
                     }
                 } catch (e: Exception) {
                     server?.runCatching { close() }
@@ -179,6 +216,55 @@ class LanServer(private val payload: () -> String, private val code: String) {
                 }
             }
         }, "sensorfree-find").start()
+    }
+
+    private fun read(client: Socket, sizes: IntRange): ByteArray {
+        val input = DataInputStream(client.getInputStream())
+        val size = input.readInt()
+        require(size in sizes)
+        return ByteArray(size).also { input.readFully(it) }
+    }
+
+    private fun write(client: Socket, body: ByteArray) {
+        DataOutputStream(client.getOutputStream()).apply { writeInt(body.size); write(body); flush() }
+    }
+
+    /**
+     * Emparejar sin escribir el código. El PC se compromete primero a su clave (así nadie en medio puede
+     * fabricar una que dé el mismo número), se comparan los números y solo si la persona acepta aquí
+     * se le manda el código, cifrado. Uno a la vez y en su propio hilo, porque espera a la persona.
+     */
+    private fun pair(client: Socket, hello: ByteArray): Boolean {
+        val prompt = Lan.prompt ?: return false
+        if (!pairing.compareAndSet(false, true)) return false
+        Thread {
+            runCatching {
+                client.use {
+                    val commit = hello.copyOfRange(4, 36)
+                    val name = hello.copyOfRange(36, hello.size)
+                    val mine = KeyPairGenerator.getInstance("EC").apply { initialize(ECGenParameterSpec("secp256r1")) }.generateKeyPair()
+                    val phonePublic = mine.public.encoded
+                    write(client, phonePublic)
+                    client.soTimeout = 10_000
+                    val reveal = read(client, 107..107)
+                    val pcPublic = reveal.copyOf(91)
+                    val nonce = reveal.copyOfRange(91, 107)
+                    require(MessageDigest.isEqual(Lan.sha256(pcPublic, nonce, name), commit))
+                    val agreement = KeyAgreement.getInstance("ECDH")
+                    agreement.init(mine.private)
+                    agreement.doPhase(KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(pcPublic)), true)
+                    val (key, number) = Lan.pairKeys(Lan.sha256(agreement.generateSecret()), pcPublic, phonePublic, nonce)
+                    val answered = CountDownLatch(1)
+                    var accepted = false
+                    val pc = String(name).filter { !it.isISOControl() }.take(32)
+                    prompt.ask(pc, number) { accepted = it; answered.countDown() }
+                    if (answered.await(60, TimeUnit.SECONDS) && accepted && running)
+                        write(client, Lan.seal(key, code.toByteArray(), Lan.PAIR))
+                }
+            }
+            pairing.set(false)
+        }.start()
+        return true
     }
 
     fun stop() {

@@ -21,6 +21,34 @@ class ShareActivity : Activity() {
         draw()
     }
 
+    private var question: android.app.AlertDialog? = null
+
+    /** Mientras esta pantalla está abierta, un PC de la red puede pedir emparejarse. */
+    override fun onResume() {
+        super.onResume()
+        Lan.prompt = Lan.PairPrompt { pc, number, answer -> runOnUiThread { ask(pc, number, answer) } }
+    }
+
+    override fun onPause() {
+        Lan.prompt = null
+        question?.dismiss()
+        super.onPause()
+    }
+
+    private fun ask(pc: String, number: String, answer: (Boolean) -> Unit) {
+        if (Lan.prompt == null) return answer(false)
+        var accepted = false
+        question?.dismiss()
+        question = android.app.AlertDialog.Builder(this)
+            .setTitle(L.t("¿Emparejar con «$pc»?", "Pair with \"$pc\"?"))
+            .setMessage(L.t("Acepta solo si en ese PC ves este mismo número:\n\n${number.chunked(3).joinToString(" ")}\n\nPodrá ver tu glucosa y tus datos de salud.",
+                "Accept only if that PC shows this same number:\n\n${number.chunked(3).joinToString(" ")}\n\nIt will be able to see your glucose and health data."))
+            .setPositiveButton(L.t("Aceptar", "Accept")) { _, _ -> accepted = true }
+            .setNegativeButton(L.t("No", "No"), null)
+            .setOnDismissListener { answer(accepted) }
+            .show()
+    }
+
     private fun draw() {
         val column = column()
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, dp(10)) }
@@ -47,7 +75,9 @@ class ShareActivity : Activity() {
 
         if (prefs.share) {
             val pair = column.card(L.t("Emparejar", "Pair"))
-            pair.addView(text(L.t("En el PC: icono de SensorFree → «Mi teléfono…» y escribe este código:", "On the PC: SensorFree icon → \"My phone…\" and type this code:"), 14f, MUTED))
+            pair.addView(text(L.t("En el PC: icono de SensorFree → «Mi teléfono…», con esta pantalla abierta. El PC encuentra el teléfono solo y aquí te pedirá aceptar.",
+                "On the PC: SensorFree icon → \"My phone…\", keeping this screen open. The PC finds the phone by itself and you accept it here."), 14f))
+            pair.addView(text(L.t("Si no lo encuentra, escribe en el PC este código:", "If it does not find it, type this code on the PC:"), 13f, MUTED).apply { setPadding(0, dp(12), 0, 0) })
             pair.addView(text(Lan.pretty(prefs.shareCode), 30f, bold = true).apply { gravity = Gravity.CENTER; setPadding(0, dp(14), 0, dp(10)); setTextIsSelectable(true) })
             val ip = Lan.addresses()
             pair.addView(text(

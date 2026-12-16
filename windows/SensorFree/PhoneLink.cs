@@ -89,6 +89,51 @@ public static class PhoneLink
         }
     }
 
+    public static (byte[] Key, string Number) PairKeys(byte[] secret, byte[] pcPublic, byte[] phonePublic, byte[] nonce)
+    {
+        var transcript = SHA256.HashData([.. pcPublic, .. phonePublic, .. nonce]);
+        byte[] Derive(string label) => HMACSHA256.HashData(secret, (byte[])[.. Encoding.ASCII.GetBytes(label), .. transcript]);
+        var number = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(Derive("SF pair sas")) % 1_000_000;
+        return (Derive("SF pair key"), number.ToString("D6"));
+    }
+
+    /// <summary>
+    /// Pide el código al teléfono sin que nadie lo escriba: se muestra un número aquí y en el teléfono,
+    /// y la persona acepta allí. Null si el teléfono no está esperando (su pantalla de compartir cerrada).
+    /// </summary>
+    public static async Task<string?> PairAsync(string host, string name, Action<string> showNumber, int port = Port, CancellationToken ct = default)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(TimeSpan.FromSeconds(8));
+        using var client = new TcpClient();
+        await client.ConnectAsync(host, port, limit.Token);
+        await using var stream = client.GetStream();
+        using var mine = ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256);
+        var pcPublic = mine.PublicKey.ExportSubjectPublicKeyInfo();
+        var nonce = RandomNumberGenerator.GetBytes(16);
+        var who = Encoding.UTF8.GetBytes(name.Length > 32 ? name[..32] : name);
+        // Primero solo la huella de la clave: quien esté en medio no puede elegir la suya para igualar el número.
+        await WriteFrameAsync(stream, [.. Encoding.ASCII.GetBytes("SFP1"), .. SHA256.HashData([.. pcPublic, .. nonce, .. who]), .. who], limit.Token);
+        byte[] phonePublic;
+        try { phonePublic = await ReadFrameAsync(stream, 200, limit.Token); }
+        catch (IOException) { return null; }
+        await WriteFrameAsync(stream, [.. pcPublic, .. nonce], limit.Token);
+        using var theirs = ECDiffieHellman.Create();
+        theirs.ImportSubjectPublicKeyInfo(phonePublic, out _);
+        var (key, number) = PairKeys(mine.DeriveKeyFromHash(theirs.PublicKey, HashAlgorithmName.SHA256), pcPublic, phonePublic, nonce);
+        showNumber(number);
+        limit.CancelAfter(TimeSpan.FromSeconds(70));
+        try
+        {
+            var sealedCode = await ReadFrameAsync(stream, 200, limit.Token);
+            return Encoding.ASCII.GetString(Open(key, sealedCode, Encoding.ASCII.GetBytes("SF pair")));
+        }
+        catch (Exception e) when (e is IOException or AuthenticationTagMismatchException || (e is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new LluException(L.t("No se aceptó en el teléfono.", "It was not accepted on the phone."), TimeSpan.FromSeconds(5));
+        }
+    }
+
     /// <summary>Busca el teléfono preguntando a toda la red local. Null si no contesta.</summary>
     public static async Task<string?> DiscoverAsync(int port = Port, CancellationToken ct = default)
     {

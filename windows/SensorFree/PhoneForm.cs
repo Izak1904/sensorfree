@@ -8,6 +8,11 @@ sealed class PhoneForm : Form
     readonly FlowLayoutPanel _layout = new() { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true };
     readonly System.Windows.Forms.Timer _timer = new() { Interval = 60_000 };
     PhoneData? _data;
+    // Búsqueda automática del teléfono mientras no haya emparejamiento.
+    CancellationTokenSource? _search;
+    Label? _searching, _number;
+    Button? _again;
+    string _typed = "";
     string _status = "";
     bool _busy;
     static readonly int[] Ranges = [1, 7, 30];
@@ -31,8 +36,8 @@ sealed class PhoneForm : Form
         _layout.Padding = new Padding(16);
         Controls.Add(_layout);
         _timer.Tick += async (_, _) => await RefreshAsync();
-        FormClosed += (_, _) => _timer.Dispose();
-        Shown += async (_, _) => await RefreshAsync();
+        FormClosed += (_, _) => { _timer.Dispose(); _search?.Cancel(); };
+        Shown += async (_, _) => { if (Paired) await RefreshAsync(); else await SearchAsync(); };
         _timer.Start();
         Rebuild();
     }
@@ -74,6 +79,7 @@ sealed class PhoneForm : Form
         _layout.SuspendLayout();
         foreach (Control c in _layout.Controls.Cast<Control>().ToArray()) c.Dispose();
         _layout.Controls.Clear();
+        (_searching, _number, _again) = (null, null, null);
         if (!Paired) Pairing(); else Readings();
         _layout.ResumeLayout();
         _layout.AutoScrollPosition = new Point(0, scroll);
@@ -82,10 +88,17 @@ sealed class PhoneForm : Form
     void Pairing()
     {
         Say(L.t("Emparejar el teléfono", "Pair your phone"), 14f, bold: true);
-        Say(L.t("1. En el teléfono abre SensorFree → Configuración → «Compartir con mi PC» y actívalo.\n2. Escribe aquí el código que aparece.",
-            "1. On the phone open SensorFree → Settings → \"Share with my PC\" and turn it on.\n2. Type the code it shows here."), color: Draw.Muted);
+        Say(L.t("En el teléfono abre SensorFree → Configuración → «Compartir con mi PC», actívalo y deja esa pantalla abierta. Este PC lo encuentra solo; tú solo aceptas en el teléfono.",
+            "On the phone open SensorFree → Settings → \"Share with my PC\", turn it on and keep that screen open. This PC finds it by itself; you only accept on the phone."), color: Draw.Muted);
+        _searching = Say(L.t("Buscando tu teléfono…", "Looking for your phone…"), 11f, bold: true);
+        _number = Say("", 28f, bold: true);
+        _number.Visible = false;
+        _again = Press(L.t("Buscar de nuevo", "Search again"), async () => await SearchAsync());
+        _again.Visible = false;
+        Say(L.t("O escribe el código a mano", "Or type the code by hand"), 9f, Draw.Muted).Margin = new Padding(0, 24, 0, 4);
         Say(L.t("Código", "Code"));
-        var code = Box("");
+        var code = Box(_typed);
+        code.TextChanged += (_, _) => _typed = code.Text;
         code.PlaceholderText = "XXXX-XXXX-XXXX";
         code.CharacterCasing = CharacterCasing.Upper;
         Say(L.t("Dirección del teléfono (solo si no lo encuentra)", "Phone address (only if it is not found)"));
@@ -105,6 +118,7 @@ sealed class PhoneForm : Form
                 _settings.Save();
                 _data = data;
                 _status = "";
+                _search?.Cancel();
                 Rebuild();
                 _changed();
             }
@@ -118,6 +132,60 @@ sealed class PhoneForm : Form
         });
         Say(L.t("Los datos viajan cifrados dentro de tu red. Si Windows pregunta por la red, elige «privada».",
             "Data travels encrypted inside your network. If Windows asks about the network, choose \"private\"."), 9f, Draw.Muted);
+    }
+
+    /// <summary>Busca el teléfono y pide emparejar, hasta conseguirlo, que lo rechacen o que se cierre la ventana.</summary>
+    async Task SearchAsync()
+    {
+        _search?.Cancel();
+        var search = _search = new CancellationTokenSource();
+        var ct = search.Token;
+        void Tell(string text, string number = "", bool again = false)
+        {
+            if (IsDisposed || ct.IsCancellationRequested || _searching is null || _number is null || _again is null) return;
+            _searching.Text = text;
+            _number.Text = number;
+            _number.Visible = number.Length > 0;
+            _again.Visible = again;
+        }
+        Tell(L.t("Buscando tu teléfono…", "Looking for your phone…"));
+        while (!IsDisposed && !Paired && !ct.IsCancellationRequested)
+        {
+            try
+            {
+                var address = _settings.PhoneAddress;
+                var host = await PhoneLink.DiscoverAsync(ct: ct) ?? (address.Length > 0 ? address : null);
+                if (host is null)
+                    Tell(L.t("Buscando tu teléfono… Revisa que esté en la misma red Wi-Fi y con «Compartir con mi PC» activado.",
+                        "Looking for your phone… Check it is on the same Wi-Fi network with \"Share with my PC\" on."));
+                else
+                {
+                    Tell(L.t("Teléfono encontrado. Abre en él «Compartir con mi PC».", "Phone found. Open \"Share with my PC\" on it."));
+                    var code = await PhoneLink.PairAsync(host, Environment.MachineName,
+                        n => Tell(L.t("Acepta en el teléfono si muestra este número:", "Accept on the phone if it shows this number:"), $"{n[..3]} {n[3..]}"), ct: ct);
+                    if (code is not null)
+                    {
+                        _settings.SetPhoneCode(code);
+                        _settings.PhoneAddress = host;
+                        _settings.Save();
+                        (_data, _status) = (null, "");
+                        if (IsDisposed) return;
+                        Rebuild();
+                        _changed();
+                        await RefreshAsync();
+                        return;
+                    }
+                }
+                await Task.Delay(3000, ct);
+            }
+            catch (LluException e) { Tell(e.Message, again: true); return; }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { return; }
+            catch (Exception e) when (e is System.Net.Sockets.SocketException or IOException or OperationCanceledException or System.Security.Cryptography.CryptographicException)
+            {
+                try { await Task.Delay(3000, ct); }
+                catch (OperationCanceledException) { return; }
+            }
+        }
     }
 
     void Readings()
@@ -180,6 +248,7 @@ sealed class PhoneForm : Form
             _status = "";
             Rebuild();
             _changed();
+            BeginInvoke(async () => await SearchAsync());
         });
         Say(L.t("SensorFree no es una aplicación médica: no interpreta estos datos.", "SensorFree is not a medical app: it does not interpret this data."), 9f, Draw.Muted);
     }
