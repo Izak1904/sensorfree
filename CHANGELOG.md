@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.4.1 — 2026-12-16
+- Android: when Health Connect has no temperature, the **Temperature** tab reads it from the Gadgetbridge file (it is skin temperature, and the tab says so). / Android: cuando Health Connect no tiene temperatura, la pestaña **Temperatura** la lee del archivo de Gadgetbridge (es temperatura de la piel, y la pestaña lo dice).
+
 ## 2.4.0 — 2026-12-16
 - **Sleep tab (Android)**, read from Health Connect. / **Pestaña de sueño (Android)**, leída de Health Connect.
 - **Steps** can now be read from Health Connect (they were only read from Gadgetbridge). This brings in what the Huawei Health app shares. / Los **pasos** ya se pueden leer de Health Connect (antes solo de Gadgetbridge). Así llega lo que comparte la app Salud de Huawei.

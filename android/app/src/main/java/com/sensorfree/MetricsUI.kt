@@ -107,6 +107,8 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
     private var granted = false
     private var all: List<Sample> = emptyList()
     private val gb get() = Metrics.viaGadgetbridge(metric, prefs)
+    /** Lo que se muestra salió del archivo de Gadgetbridge porque Health Connect no lo tenía. */
+    private var fromFile = false
     private val footer = activity.text("", 12f, MUTED)
 
     init {
@@ -169,9 +171,21 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
                 status = MetricStatus.READY
                 error = L.t("No se pudo leer: ", "Could not read: ") + (e.message ?: e.javaClass.simpleName)
             }
+            // Gadgetbridge no pasa la temperatura de la piel a Health Connect: si allí no hay, se lee de su archivo.
+            var backup = false
+            if (metric == Vital.TEMPERATURE && list.isEmpty() && !gb && !prefs.demo && prefs.gbFile.isNotEmpty()) {
+                val file = runCatching { GadgetbridgeMetrics(activity, prefs).read(metric, now - 30L * 24 * 3_600_000, now) }.getOrDefault(emptyList())
+                if (file.isNotEmpty()) {
+                    list = file
+                    status = MetricStatus.READY
+                    error = null
+                    backup = true
+                }
+            }
             activity.runOnUiThread {
                 if (mine != generation || activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 current = status
+                fromFile = backup
                 granted = status == MetricStatus.READY
                 // Los totales diarios se fechan a mediodía; antes de esa hora, el de hoy se muestra como de ahora.
                 all = list.map { if (it.timeMs > now) it.copy(timeMs = now) else it }
@@ -185,7 +199,8 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
     private fun show(error: String? = null) {
         message.visibility = View.GONE
         action.visibility = View.GONE
-        footer.text = if (gb) L.t(
+        val skin = if (metric == Vital.TEMPERATURE && (gb || fromFile)) L.t("Es la temperatura de la piel que mide el reloj, no la corporal. ", "This is the skin temperature the watch measures, not body temperature. ") else ""
+        footer.text = skin + if (gb || fromFile) L.t(
             "Estos datos vienen de Gadgetbridge, la app que se conecta a tu reloj. Se actualizan cuando Gadgetbridge exporta su archivo (conviene cada 1 hora). SensorFree solo los muestra: no los interpreta ni da alertas médicas. Consulta a tu médico.",
             "This data comes from Gadgetbridge, the app that connects to your watch. It updates when Gadgetbridge exports its file (every 1 hour is best). SensorFree only shows it: it does not interpret it or raise medical alerts. Ask your doctor."
         ) else L.t(
