@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.5.0 — 2026-12-16
+- Android: **guide to connect a Huawei watch** (Settings → Tabs): one step at a time, with a tick on what is already done, including how to get your Huawei ID. See [docs/huawei-watch.md](docs/huawei-watch.md). / Android: **asistente para conectar un reloj Huawei** (Configuración → Pestañas): un paso a la vez, marcando lo ya hecho, con cómo obtener tu identificador de Huawei. Ver [docs/huawei-watch.md](docs/huawei-watch.md).
+
 ## 2.4.1 — 2026-12-16
 - Android: when Health Connect has no temperature, the **Temperature** tab reads it from the Gadgetbridge file (it is skin temperature, and the tab says so). / Android: cuando Health Connect no tiene temperatura, la pestaña **Temperatura** la lee del archivo de Gadgetbridge (es temperatura de la piel, y la pestaña lo dice).
 

@@ -145,10 +145,9 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
     private fun act() {
         when (current) {
             MetricStatus.NEEDS_PERMISSION -> activity.requestHealth(prefs.metrics.filter { !Metrics.viaGadgetbridge(it, prefs) }.toSet())
-            MetricStatus.NEEDS_SETUP -> activity.pickGadgetbridgeFile()
-            MetricStatus.NEEDS_APP -> runCatching {
-                activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(
-                    if (gb) GadgetbridgeMetrics.INSTALL_URL else "market://details?id=${HealthConnectMetrics.PACKAGE}")))
+            MetricStatus.NEEDS_SETUP -> activity.startActivity(android.content.Intent(activity, SetupActivity::class.java))
+            MetricStatus.NEEDS_APP -> if (gb) activity.startActivity(android.content.Intent(activity, SetupActivity::class.java)) else runCatching {
+                activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=${HealthConnectMetrics.PACKAGE}")))
             }
             else -> {}
         }
@@ -211,13 +210,13 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
             MetricStatus.NEEDS_APP -> if (gb) notice(L.t(
                 "Para leer tu reloj SensorFree necesita Gadgetbridge, una app abierta y gratuita. Instálala (se descarga de F-Droid), empareja tu reloj en ella y vuelve aquí.",
                 "To read your watch SensorFree needs Gadgetbridge, a free open-source app. Install it (downloaded from F-Droid), pair your watch in it and come back here."
-            ), L.t("Instalar Gadgetbridge", "Install Gadgetbridge")) else notice(L.t("Instala o actualiza Health Connect para ver esta medición.", "Install or update Health Connect to see this measurement."), L.t("Abrir Google Play", "Open Google Play"))
+            ), L.t("Abrir el asistente", "Open the guide")) else notice(L.t("Instala o actualiza Health Connect para ver esta medición.", "Install or update Health Connect to see this measurement."), L.t("Abrir Google Play", "Open Google Play"))
             MetricStatus.UNAVAILABLE -> notice(L.t("Este teléfono no tiene Health Connect.", "This phone does not have Health Connect."), null)
             MetricStatus.NEEDS_PERMISSION -> notice(L.t("Falta tu permiso para leer estos datos de Health Connect.", "Your permission to read this data from Health Connect is missing."), L.t("Dar permiso", "Allow"))
             MetricStatus.NEEDS_SETUP -> notice(L.t(
-                "Falta elegir el archivo que exporta Gadgetbridge. En Gadgetbridge: Ajustes → Exportación automática → actívala, elige un archivo y un intervalo de 1 hora. Luego toca el botón y elige ese mismo archivo.",
-                "The file Gadgetbridge exports is not chosen yet. In Gadgetbridge: Settings → Auto export → turn it on, pick a file and a 1-hour interval. Then tap the button and choose that same file."
-            ), L.t("Elegir el archivo de Gadgetbridge", "Choose the Gadgetbridge file"))
+                "Falta conectar tu reloj con Gadgetbridge. El asistente te guía paso a paso.",
+                "Your watch is not connected through Gadgetbridge yet. The guide takes you step by step."
+            ), L.t("Abrir el asistente", "Open the guide"))
             MetricStatus.READY -> {}
         }
         val now = System.currentTimeMillis()

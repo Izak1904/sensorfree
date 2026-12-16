@@ -146,14 +146,7 @@ class MainActivity : Activity() {
         )
     }
 
-    fun requestHealth(metrics: Set<Vital>) {
-        val wanted = HealthConnectMetrics.permissions(metrics)
-        // Desde Android 14 son permisos normales; antes los pide la app Health Connect.
-        if (Build.VERSION.SDK_INT >= 34) requestPermissions(wanted.toTypedArray(), HEALTH)
-        else startActivityForResult(
-            androidx.health.connect.client.PermissionController.createRequestPermissionResultContract().createIntent(this, wanted), HEALTH
-        )
-    }
+    fun requestHealth(metrics: Set<Vital>) = requestHealthPermissions(metrics, HEALTH)
 
     private fun showMenu(anchor: View) {
         val menu = PopupMenu(this, anchor)

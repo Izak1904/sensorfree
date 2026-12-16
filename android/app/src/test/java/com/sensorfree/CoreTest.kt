@@ -195,4 +195,10 @@ class CoreTest {
         assertFalse(Vital.HEART.gbOnly || Vital.HEART.hcOnly)
         assertEquals(Vital.STRESS, Vital.byId("stress"))
     }
+
+    @Test fun huaweiId() {
+        assertTrue(isHuaweiId("12345678901234567"))
+        assertFalse(isHuaweiId("1234567890123456"))
+        assertFalse(isHuaweiId("1234567890123456a"))
+    }
 }

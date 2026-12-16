@@ -22,6 +22,15 @@ const val CHIP = 0xFF252E44.toInt()
 const val ACCENT = 0xFF60A5FA.toInt()
 const val DARK = 0xFF0C121C.toInt()
 
+/** Pide leer de Health Connect. Desde Android 14 son permisos normales; antes los pide la app Health Connect. */
+fun android.app.Activity.requestHealthPermissions(metrics: Set<Vital>, code: Int) {
+    val wanted = HealthConnectMetrics.permissions(metrics)
+    if (android.os.Build.VERSION.SDK_INT >= 34) requestPermissions(wanted.toTypedArray(), code)
+    else startActivityForResult(
+        androidx.health.connect.client.PermissionController.createRequestPermissionResultContract().createIntent(this, wanted), code
+    )
+}
+
 fun Context.dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
 fun Context.rounded(color: Int, radius: Int) = GradientDrawable().apply {

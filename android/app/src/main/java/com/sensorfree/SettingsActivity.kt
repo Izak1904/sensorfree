@@ -46,6 +46,12 @@ class SettingsActivity : Activity() {
             "Each measurement you turn on appears as a tab on the main screen. Blood pressure, weight and sleep always come from Health Connect; resting heart rate, stress and variability only from Gadgetbridge. With Gadgetbridge, SensorFree will ask you to install it."
         ), 12f, MUTED).apply { setPadding(0, dp(8), 0, 0) })
 
+        card.addView(pill(L.t("Asistente: conectar reloj Huawei", "Guide: connect a Huawei watch")) {
+            // Se cierra esta pantalla para que no guarde encima de lo que cambie el asistente.
+            startActivity(android.content.Intent(this, SetupActivity::class.java))
+            finish()
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
+
         card = column.card(L.t("Fuente de datos", "Data source"))
         val labels = mutableMapOf<EditText, android.widget.TextView>()
         fun <T : View> add(view: T, into: LinearLayout = card): T {
