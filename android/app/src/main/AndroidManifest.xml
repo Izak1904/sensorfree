@@ -19,6 +19,7 @@
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" />
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
@@ -41,6 +42,7 @@
         </activity>
         <activity android:name=".SettingsActivity" android:exported="false" />
         <activity android:name=".SetupActivity" android:exported="false" />
+        <activity android:name=".ShareActivity" android:exported="false" />
         <!-- Health Connect pide una pantalla que explique el uso de los datos. -->
         <activity android:name=".PrivacyActivity" android:exported="true">
             <intent-filter>

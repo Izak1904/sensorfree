@@ -52,6 +52,10 @@ class SettingsActivity : Activity() {
             finish()
         }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
+        card.addView(pill(L.t("Compartir con mi PC", "Share with my PC")) {
+            startActivity(android.content.Intent(this, ShareActivity::class.java))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+
         card = column.card(L.t("Fuente de datos", "Data source"))
         val labels = mutableMapOf<EditText, android.widget.TextView>()
         fun <T : View> add(view: T, into: LinearLayout = card): T {
@@ -191,8 +195,8 @@ class SettingsActivity : Activity() {
             val languageChanged = prefs.language != languages[chosen]
             prefs.language = languages[chosen]
             L.set(prefs.language)
-            prefs.running = prefs.glucoseOn
-            if (prefs.glucoseOn) GlucoseService.start(this, GlucoseService.ACTION_RELOAD) else GlucoseService.start(this, GlucoseService.ACTION_STOP)
+            prefs.running = prefs.glucoseOn || prefs.share
+            if (prefs.running) GlucoseService.start(this, GlucoseService.ACTION_RELOAD) else GlucoseService.start(this, GlucoseService.ACTION_STOP)
             toast(L.t("Guardado", "Saved"))
             if (languageChanged) recreate() else permissions.requestMissing()
         }

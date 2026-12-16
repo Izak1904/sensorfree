@@ -201,4 +201,16 @@ class CoreTest {
         assertFalse(isHuaweiId("1234567890123456"))
         assertFalse(isHuaweiId("1234567890123456a"))
     }
+
+    @Test fun lanPairing() {
+        assertEquals("5a78aca73b3a63f7f9128ff55f75ab31ec6a199a229a4777ac65789ac7417707", Lan.key("abcd-efgh-2345").encoded.joinToString("") { "%02x".format(it) })
+        assertTrue(Lan.newCode().let { it.length == 12 && it.all { c -> c in Lan.ALPHABET } })
+        assertEquals("ABCD-EFGH-2345", Lan.pretty("ABCDEFGH2345"))
+        val key = Lan.key("ABCDEFGH2345")
+        val sealed = Lan.seal(key, "hola".toByteArray(), Lan.REQUEST)
+        assertEquals("hola", String(Lan.open(key, sealed, Lan.REQUEST)))
+        assertTrue(runCatching { Lan.open(Lan.key("ZZZZZZZZZZZZ"), sealed, Lan.REQUEST) }.isFailure)
+        assertTrue(Lan.isLocal(java.net.InetAddress.getByName("10.0.0.5")))
+        assertFalse(Lan.isLocal(java.net.InetAddress.getByName("8.8.8.8")))
+    }
 }

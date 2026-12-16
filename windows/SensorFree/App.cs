@@ -118,6 +118,7 @@ sealed class TrayApp : ApplicationContext
         var startItem = new ToolStripMenuItem(L.t("Iniciar con Windows", "Start with Windows")) { Checked = StartsWithWindows, CheckOnClick = true };
         startItem.Click += (_, _) => StartsWithWindows = startItem.Checked;
         menu.Items.Add(startItem);
+        menu.Items.Add(L.t("Mi teléfono…", "My phone…"), null, (_, _) => ShowPhone());
         menu.Items.Add(L.t("Configuración…", "Settings…"), null, (_, _) => Configure());
         menu.Items.Add(L.t("Buscar actualizaciones", "Check for updates"), null, (_, _) => _ = CheckUpdateAsync(true));
         menu.Items.Add(L.t("☕ Donaciones", "☕ Donations"), null, (_, _) => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(L.DonateUrl) { UseShellExecute = true }));
@@ -148,7 +149,7 @@ sealed class TrayApp : ApplicationContext
         _source = Sources.Create(_settings, password);
         _snapshot = null;
         _changes = new();
-        _history = _settings.Demo || _settings.Email.Length == 0 ? new HistoryStore(null) : new HistoryStore(HistoryStore.FileFor(_settings.HistoryKey));
+        _history = _settings.Demo || (_settings.Email.Length == 0 && _settings.Source != Sources.Phone) ? new HistoryStore(null) : new HistoryStore(HistoryStore.FileFor(_settings.HistoryKey));
         _error = _source is null ? L.t("Abre Configuración y escribe tu cuenta.", "Open Settings and enter your account.") : null;
         _nextFetch = DateTime.MinValue;
     }
@@ -345,12 +346,23 @@ sealed class TrayApp : ApplicationContext
         };
     }
 
+    PhoneForm? _phone;
+
+    void ShowPhone()
+    {
+        if (_phone is not { IsDisposed: false })
+            _phone = new PhoneForm(_settings, () => { ResetSource(); Refresh(); _ = TickAsync(); });
+        _phone.Show();
+        _phone.Activate();
+    }
+
     bool _configuring;
 
     void Configure()
     {
         if (_configuring) return;
         _configuring = true;
+        _phone?.Close();
         using var form = new SettingsForm(_settings);
         if (form.ShowDialog() == DialogResult.OK)
         {

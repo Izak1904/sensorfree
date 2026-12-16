@@ -172,7 +172,7 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
             }
             // Gadgetbridge no pasa la temperatura de la piel a Health Connect: si allí no hay, se lee de su archivo.
             var backup = false
-            if (metric == Vital.TEMPERATURE && list.isEmpty() && !gb && !prefs.demo && prefs.gbFile.isNotEmpty()) {
+            if (list.isEmpty() && Metrics.usesBackup(prefs, metric)) {
                 val file = runCatching { GadgetbridgeMetrics(activity, prefs).read(metric, now - 30L * 24 * 3_600_000, now) }.getOrDefault(emptyList())
                 if (file.isNotEmpty()) {
                     list = file

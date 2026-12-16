@@ -64,8 +64,15 @@ public sealed class Settings
     public int ChangeDelta { get; set; } = 15;
     public string ApiVersion { get; set; } = "4.17.0";
 
+    /// <summary>Teléfono emparejado: código cifrado, última dirección y la fuente de glucosa que había antes.</summary>
+    public string ProtectedPhoneCode { get; set; } = "";
+    public string PhoneAddress { get; set; } = "";
+    public string PreviousSource { get; set; } = Sources.Libre;
+
     /// <summary>Clave del historial: no mezcla fuentes distintas con el mismo nombre de cuenta.</summary>
-    public string HistoryKey => Source == Sources.Libre ? Email : Source + ":" + Email;
+    // El teléfono con cuenta de respaldo comparte el historial de esa cuenta.
+    public string HistoryKey => KeyFor(Source != Sources.Phone ? Source : Email.Length == 0 ? Sources.Phone : PreviousSource);
+    string KeyFor(string source) => source == Sources.Libre ? Email : source == Sources.Phone ? Sources.Phone : source + ":" + Email;
 
     public static string Folder => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SensorFree");
@@ -109,15 +116,20 @@ public sealed class Settings
     }
 
     // La contraseña se cifra con DPAPI: solo tu usuario de Windows puede leerla.
-    public void SetPassword(string plain) => ProtectedPassword = plain.Length == 0 ? "" :
+    public void SetPassword(string plain) => ProtectedPassword = Protect(plain);
+    public string GetPassword() => Unprotect(ProtectedPassword);
+    public void SetPhoneCode(string plain) => ProtectedPhoneCode = Protect(plain);
+    public string GetPhoneCode() => Unprotect(ProtectedPhoneCode);
+
+    static string Protect(string plain) => plain.Length == 0 ? "" :
         Convert.ToBase64String(ProtectedData.Protect(Encoding.UTF8.GetBytes(plain), null, DataProtectionScope.CurrentUser));
 
-    public string GetPassword()
+    static string Unprotect(string stored)
     {
         try
         {
-            return ProtectedPassword.Length == 0 ? "" : Encoding.UTF8.GetString(ProtectedData.Unprotect(
-                Convert.FromBase64String(ProtectedPassword), null, DataProtectionScope.CurrentUser));
+            return stored.Length == 0 ? "" : Encoding.UTF8.GetString(ProtectedData.Unprotect(
+                Convert.FromBase64String(stored), null, DataProtectionScope.CurrentUser));
         }
         catch (Exception e) when (e is CryptographicException or FormatException) { return ""; }
     }

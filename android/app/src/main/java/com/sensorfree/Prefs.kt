@@ -27,6 +27,9 @@ class Prefs(context: Context) {
     var healthSource get() = p.getString("healthSource", HEALTH_CONNECT)!!; set(v) = p.edit().putString("healthSource", v).apply()
     /** El archivo (documento de Android) que exporta Gadgetbridge. */
     var gbFile get() = p.getString("gbFile", "")!!; set(v) = p.edit().putString("gbFile", v).apply()
+    /** Enviar los datos al PC de la misma red. */
+    var share get() = p.getBoolean("share", false); set(v) = p.edit().putBoolean("share", v).apply()
+    var shareCode get() = p.getString("shareCode", "")!!; set(v) = p.edit().putString("shareCode", v).apply()
     var glucoseOn get() = p.getBoolean("glucoseOn", true); set(v) = p.edit().putBoolean("glucoseOn", v).apply()
     var language get() = p.getString("language", "auto")!!; set(v) = p.edit().putString("language", v).apply()
     var acceptedTerms get() = p.getInt("terms", 0); set(v) = p.edit().putInt("terms", v).apply()

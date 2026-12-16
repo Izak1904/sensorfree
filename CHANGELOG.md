@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.6.0 — 2026-12-16
+- **Share with my PC**: the phone can send its glucose and health measurements (everything it has permission to read, last 30 days, with graphs on the PC) to SensorFree for Windows on the same Wi-Fi network. If the phone does not answer, the PC reads your account from the cloud as usual. Pair once with a 12-character code; data is encrypted and nothing goes through the internet. On Windows: tray icon → My phone… / **Compartir con mi PC**: el teléfono puede enviar su glucosa y mediciones de salud (todo lo que tiene permiso para leer, últimos 30 días, con gráficas en el PC) a SensorFree para Windows en la misma red Wi-Fi. Si el teléfono no responde, el PC lee tu cuenta en la nube como siempre. Se empareja una vez con un código de 12 caracteres; los datos van cifrados y nada pasa por internet. En Windows: icono → Mi teléfono…
+
 ## 2.5.0 — 2026-12-16
 - Android: **guide to connect a Huawei watch** (Settings → Tabs): one step at a time, with a tick on what is already done, including how to get your Huawei ID. See [docs/huawei-watch.md](docs/huawei-watch.md). / Android: **asistente para conectar un reloj Huawei** (Configuración → Pestañas): un paso a la vez, marcando lo ya hecho, con cómo obtener tu identificador de Huawei. Ver [docs/huawei-watch.md](docs/huawei-watch.md).
 

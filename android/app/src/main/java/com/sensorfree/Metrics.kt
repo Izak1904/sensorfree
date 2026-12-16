@@ -65,6 +65,14 @@ object Metrics {
     /** De dónde se lee cada medición: Gadgetbridge o Health Connect. */
     fun viaGadgetbridge(v: Vital, prefs: Prefs) = v.gbOnly || (!v.hcOnly && prefs.healthSource == Prefs.GADGETBRIDGE)
 
+    /** Lee una medición; la temperatura sale del archivo de Gadgetbridge si Health Connect no la tiene. */
+    fun readWithBackup(context: android.content.Context, prefs: Prefs, v: Vital, from: Long, to: Long): List<Sample> {
+        val list = provider(context, prefs, v).read(v, from, to)
+        return if (list.isEmpty() && usesBackup(prefs, v)) GadgetbridgeMetrics(context, prefs).read(v, from, to) else list
+    }
+
+    fun usesBackup(prefs: Prefs, v: Vital) = v == Vital.TEMPERATURE && !viaGadgetbridge(v, prefs) && !prefs.demo && prefs.gbFile.isNotEmpty()
+
     fun provider(context: android.content.Context, prefs: Prefs, v: Vital): MetricProvider = when {
         prefs.demo -> DemoMetrics()
         viaGadgetbridge(v, prefs) -> GadgetbridgeMetrics(context, prefs)
@@ -176,7 +184,7 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
                     token = r.pageToken
                 }
             }
-        } while (token != null && ++pages < 6)
+        } while (token != null && ++pages < 20)
         if (metric == Vital.SLEEP) return@runBlocking Gb.sleepByDay(nights)
         out.sortedBy { it.timeMs }
     }

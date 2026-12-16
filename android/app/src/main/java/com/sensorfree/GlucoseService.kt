@@ -82,6 +82,8 @@ class GlucoseService : Service() {
         }
     }
     private var bound = false
+    private var lan: LanServer? = null
+    private var lanCode = ""
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -108,16 +110,30 @@ class GlucoseService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_RELOAD -> { L.set(prefs.language); createChannels(); source = null; generation++; nextFetch = 0; State.snapshot = null; State.error = null }
+            ACTION_SHARE -> L.set(prefs.language)
             ACTION_SNOOZE -> State.alerts.snoozedUntil = System.currentTimeMillis() + 30 * 60_000
         }
         if (prefs.acceptedTerms < L.TERMS_VERSION) {
             stopSelf()
             return START_NOT_STICKY
         }
+        share()
         schedule()
         poll()
         checkUpdate()
         return START_STICKY
+    }
+
+    /** Arranca o detiene el envío al PC según la configuración. */
+    private fun share() {
+        val code = if (prefs.share) prefs.shareCode else ""
+        if (code == lanCode) return
+        lan?.stop()
+        lan = null
+        lanCode = code
+        if (code.isEmpty()) return
+        val payload = LanPayload(applicationContext, prefs)
+        lan = LanServer(payload::json, code).also { it.start() }
     }
 
     /** Una vez al día avisa si hay versión nueva; descargarla siempre lo decide la persona. */
@@ -158,6 +174,8 @@ class GlucoseService : Service() {
     }
 
     private fun fetchIfDue() {
+        // Puede que el servicio esté en marcha solo para enviar los datos de salud al PC.
+        if (!prefs.glucoseOn) return
         val started = generation
         val src = source ?: newSource().also { source = it }
         if (src == null) { State.error = L.t("Escribe tu cuenta en Configuración.", "Enter your account in Settings."); return }
@@ -425,6 +443,7 @@ class GlucoseService : Service() {
 
     override fun onDestroy() {
         bound = false
+        lan?.stop()
         getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(network)
         removeBubble()
         worker.shutdown()
@@ -435,6 +454,7 @@ class GlucoseService : Service() {
         const val ACTION_STOP = "stop"
         const val ACTION_RELOAD = "reload"
         const val ACTION_SNOOZE = "snooze"
+        const val ACTION_SHARE = "share"
         private const val ID_STATUS = 1
         private const val ID_ALERT = 2
         private const val ID_WATCH = 3

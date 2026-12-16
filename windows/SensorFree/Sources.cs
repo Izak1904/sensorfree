@@ -10,14 +10,23 @@ namespace SensorFree;
 /// <summary>Elige de dónde se leen los datos: LibreLinkUp, Dexcom Share o Nightscout.</summary>
 public static class Sources
 {
-    public const string Libre = "libre", Dexcom = "dexcom", Nightscout = "nightscout", Tidepool = "tidepool";
+    public const string Libre = "libre", Dexcom = "dexcom", Nightscout = "nightscout", Tidepool = "tidepool", Phone = "phone";
 
     /// <summary>Null si falta algo para conectar (cuenta o contraseña).</summary>
     public static IGlucoseSource? Create(Settings s, string password, HttpMessageHandler? handler = null)
     {
         if (s.Demo) return new DemoSource();
+        // Con el teléfono como fuente, la cuenta de antes queda de respaldo para cuando no responda.
+        if (s.Source == Phone) return s.GetPhoneCode() is { Length: > 0 } code
+            ? new PhoneSource(code, s.PhoneAddress, Account(s, s.PreviousSource, password, handler), s.StaleMinutes)
+            : null;
+        return Account(s, s.Source, password, handler);
+    }
+
+    static IGlucoseSource? Account(Settings s, string source, string password, HttpMessageHandler? handler)
+    {
         if (s.Email.Length == 0) return null;
-        return s.Source switch
+        return source switch
         {
             Nightscout => new NightscoutClient(s.Email, password, handler),
             Tidepool => password.Length == 0 ? null : new TidepoolClient(s.Email, password, handler),

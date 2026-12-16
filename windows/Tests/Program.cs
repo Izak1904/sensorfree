@@ -19,6 +19,46 @@ Check("Account-Id es SHA-256 del id", fake.AccountId == Convert.ToHexStringLower
 Check("lee valor y tendencia", snap.Current is { Mgdl: 105, Trend: 3 });
 Check("FactoryTimestamp es UTC", snap.Current.TimeUtc == new DateTime(2026, 12, 14, 13, 5, 0, DateTimeKind.Utc));
 Check("historial ordenado", snap.History.Count == 2 && snap.History[0].Mgdl == 98);
+// Enlace con el teléfono: misma clave que Android, cifrado y un teléfono simulado.
+Check("clave igual que en Android", Convert.ToHexStringLower(PhoneLink.Key("abcd-efgh-2345")) == "5a78aca73b3a63f7f9128ff55f75ab31ec6a199a229a4777ac65789ac7417707");
+var phoneListener = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+phoneListener.Start();
+var phonePort = ((IPEndPoint)phoneListener.LocalEndpoint).Port;
+var phoneKey = PhoneLink.Key("ABCDEFGH2345");
+var phone = Task.Run(async () =>
+{
+    for (int i = 0; i < 2; i++)
+    {
+        using var c = await phoneListener.AcceptTcpClientAsync();
+        var st = c.GetStream();
+        var request = await PhoneLink.ReadFrameAsync(st, 256, default);
+        try { PhoneLink.Open(phoneKey, request, PhoneLink.Request); }
+        catch (CryptographicException) { continue; } // código malo: cierra sin contestar
+        var answer = PhoneLink.Seal(phoneKey, Encoding.UTF8.GetBytes("""{"v":1,"demo":false,"glucose":[[1700000060000,110,3],[1700000000000,100,3]],"health":[{"id":"hr","samples":[[1700000000000,72,0]]},{"id":"sleep","samples":[[1700000000000,7.5,0]]}]}"""), PhoneLink.ResponseAad(request));
+        await st.WriteAsync(BitConverter.GetBytes(IPAddress.HostToNetworkOrder(answer.Length)));
+        await st.WriteAsync(answer);
+    }
+});
+var relayed = PhoneLink.Parse(await PhoneLink.FetchJsonAsync("127.0.0.1", "ABCD-EFGH-2345", phonePort));
+Check("teléfono: glucosa ordenada y salud", relayed.Glucose.Count == 2 && relayed.Glucose[^1].Mgdl == 110 && relayed.Health[0].Samples[0].A == 72);
+Check("teléfono: sueño en horas y minutos", PhoneLink.Format("sleep", relayed.Health[1].Samples[0].A) == "7:30");
+bool refused = false;
+try { await PhoneLink.FetchJsonAsync("127.0.0.1", "ZZZZ-ZZZZ-ZZZZ", phonePort); }
+catch (LluException) { refused = true; }
+Check("teléfono: un código equivocado no obtiene nada", refused);
+phoneListener.Stop();
+// Respaldo: sin teléfono (nadie escucha ya en ese puerto) o con datos viejos, se lee de la nube.
+var cloudReading = new Reading(123, DateTime.UtcNow);
+var cloud = new FakeCloud(new Snapshot(cloudReading, [cloudReading], "cuenta"));
+var offlinePhone = new PhoneSource("ABCDEFGH2345", "127.0.0.1", cloud, 15, phonePort);
+Check("respaldo: sin teléfono se usa la cuenta", (await offlinePhone.FetchAsync()).Patient == "cuenta");
+var limited = new FakeCloud(null);
+var both = new PhoneSource("ABCDEFGH2345", "127.0.0.1", limited, 15, phonePort);
+for (int i = 0; i < 2; i++)
+    try { await both.FetchAsync(); } catch (LluException) { }
+Check("respaldo: si la nube pide esperar, se respeta", limited.Calls == 1);
+var phoneAccount = new Settings { Source = Sources.Phone, Email = "a@b.c", PreviousSource = Sources.Libre };
+Check("respaldo: mismo historial que la cuenta", phoneAccount.HistoryKey == "a@b.c" && new Settings { Source = Sources.Phone }.HistoryKey == "phone");
 // Migración desde la app anterior (Glucofree): copia los datos una sola vez y no pisa los nuevos.
 var tmp = Path.Combine(Path.GetTempPath(), "sf-migracion-" + Guid.NewGuid().ToString("N"));
 var oldDir = Path.Combine(tmp, "viejo"); var newDir = Path.Combine(tmp, "nuevo");
@@ -249,5 +289,15 @@ sealed class TidepoolFake(List<string> seen, Func<int> onLogin, string data, boo
         seen.Add(request.Headers.GetValues("x-tidepool-session-token").First());
         seen.Add(request.RequestUri.AbsolutePath + request.RequestUri.Query);
         return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(data) });
+    }
+}
+
+sealed class FakeCloud(Snapshot? answer) : IGlucoseSource
+{
+    public int Calls;
+    public Task<Snapshot> FetchAsync(CancellationToken ct = default)
+    {
+        Calls++;
+        return answer is null ? throw new LluException("espera", TimeSpan.FromMinutes(5)) : Task.FromResult(answer);
     }
 }
