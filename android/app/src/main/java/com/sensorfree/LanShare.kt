@@ -133,13 +133,13 @@ class LanPayload(private val context: Context, private val prefs: Prefs) {
 
     /** Leer 30 días cuesta batería: se rehace como mucho cada 5 minutos, o si cambia la configuración. */
     private fun health(now: Long): JSONArray {
-        val key = "${prefs.demo} ${prefs.healthSource} ${prefs.gbFile} ${prefs.metrics}"
+        val key = "${prefs.demo} ${prefs.metrics}"
         if (key == healthKey && now - healthAt < 300_000) return health
         if (key != healthKey) cache.clear()
         val out = JSONArray()
         for (v in Vital.values()) {
             // Sin permiso o sin datos, la lectura falla o sale vacía y esa medición no se envía.
-            val read = runCatching { Metrics.readWithBackup(context, prefs, v, now - MONTH, now) }.getOrNull()
+            val read = runCatching { Metrics.read(context, prefs, v, now - MONTH, now) }.getOrNull()
             if (!read.isNullOrEmpty()) cache[v] = read
             val all = cache[v].orEmpty()
             if (all.isEmpty()) continue

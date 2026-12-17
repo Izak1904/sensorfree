@@ -23,10 +23,6 @@ class Prefs(context: Context) {
     var metrics: Set<Vital>
         get() = p.getString("metrics", "")!!.split(",").mapNotNull { Vital.byId(it) }.toSet()
         set(v) = p.edit().putString("metrics", v.joinToString(",") { it.id }).apply()
-    /** De dónde se leen pulso, oxígeno y temperatura: Health Connect o Gadgetbridge. */
-    var healthSource get() = p.getString("healthSource", HEALTH_CONNECT)!!; set(v) = p.edit().putString("healthSource", v).apply()
-    /** El archivo (documento de Android) que exporta Gadgetbridge. */
-    var gbFile get() = p.getString("gbFile", "")!!; set(v) = p.edit().putString("gbFile", v).apply()
     /** Enviar los datos al PC de la misma red. */
     var share get() = p.getBoolean("share", false); set(v) = p.edit().putBoolean("share", v).apply()
     var shareCode get() = p.getString("shareCode", "")!!; set(v) = p.edit().putString("shareCode", v).apply()
@@ -83,8 +79,4 @@ class Prefs(context: Context) {
         return generator.generateKey()
     }
 
-    companion object {
-        const val HEALTH_CONNECT = "hc"
-        const val GADGETBRIDGE = "gb"
-    }
 }

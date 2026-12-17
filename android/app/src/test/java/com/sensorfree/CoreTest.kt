@@ -166,12 +166,7 @@ class CoreTest {
         assertTrue(demo.read(Vital.OXYGEN, now - 86_400_000L, now).all { it.a in 90.0..100.0 })
     }
 
-    @Test fun gadgetbridgeTimesAcceptSecondsAndMillis() {
-        assertEquals(1_797_000_000_000L, Gb.toMillis(1_797_000_000L))
-        assertEquals(1_797_000_000_000L, Gb.toMillis(1_797_000_000_000L))
-    }
-
-    @Test fun gadgetbridgeDailyAggregates() {
+    @Test fun dailyAggregates() {
         val day = 1_797_000_000_000L
         val steps = Gb.dailySum(listOf(Sample(day, 100.0), Sample(day + 60_000, 50.0), Sample(day + 2 * 86_400_000L, 30.0)))
         assertEquals(2, steps.size)
@@ -182,10 +177,10 @@ class CoreTest {
     }
 
     @Test fun vitalSources() {
-        assertTrue(Vital.HRV.gbOnly && Vital.STRESS.gbOnly)
-        assertFalse(Vital.RESTING.gbOnly || Vital.RESTING.hcOnly)
-        assertTrue(Vital.PRESSURE.hcOnly && Vital.WEIGHT.hcOnly && Vital.SLEEP.hcOnly)
-        assertFalse(Vital.STEPS.gbOnly || Vital.STEPS.hcOnly)
+        // Todas las mediciones salen de Health Connect: cada una tiene su permiso.
+        assertEquals(Vital.values().size, HealthConnectMetrics.permissions(Vital.values().toList()).size)
+        assertEquals(null, Vital.byId("stress"))
+        assertEquals(Vital.HRV, Vital.byId("hrv"))
         assertEquals("7:30", Vital.SLEEP.format(7.5))
         val h = 3_600_000L
         val start = 1_700_000_000_000L
@@ -193,14 +188,6 @@ class CoreTest {
         val night = Night(start, start + 8 * h, listOf(start + 2 * h to start + 3 * h))
         assertEquals(7.0, Gb.sleepByDay(listOf(night)).single().a, 0.001)
         assertEquals(7.0, Gb.sleepByDay(listOf(night, night)).single().a, 0.001)
-        assertFalse(Vital.HEART.gbOnly || Vital.HEART.hcOnly)
-        assertEquals(Vital.STRESS, Vital.byId("stress"))
-    }
-
-    @Test fun huaweiId() {
-        assertTrue(isHuaweiId("12345678901234567"))
-        assertFalse(isHuaweiId("1234567890123456"))
-        assertFalse(isHuaweiId("1234567890123456a"))
     }
 
     @Test fun lanPairing() {

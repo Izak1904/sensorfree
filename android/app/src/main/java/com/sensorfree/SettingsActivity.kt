@@ -33,28 +33,14 @@ class SettingsActivity : Activity() {
         val metricSwitches = Vital.values().associateWith { m ->
             Switch(this).apply { text = m.title; isChecked = m in prefs.metrics; textSize = 15f; setPadding(0, dp(12), 0, dp(12)); card.addView(this, LinearLayout.LayoutParams(-1, -2)) }
         }
-        card.addView(text(L.t("Pulso, reposo, oxígeno, temperatura y pasos se leen de:", "Heart rate, resting, oxygen, temperature and steps are read from:"), 12f, MUTED).apply { setPadding(dp(2), dp(8), 0, dp(4)) })
-        var health = if (prefs.healthSource == Prefs.GADGETBRIDGE) 1 else 0
-        val healthButtons = mutableListOf<Button>()
-        for ((n, name) in listOf("Health Connect", L.t("Gadgetbridge (reloj Huawei)", "Gadgetbridge (Huawei watch)")).withIndex()) healthButtons.add(pill(name, n == health) {
-            health = n
-            healthButtons.forEachIndexed { index, it -> it.highlight(index == n) }
-        })
-        card.row(*healthButtons.toTypedArray())
         card.addView(text(L.t(
-            "Cada medición activada aparece como una pestaña en la pantalla principal cuando tiene datos. Presión, peso y sueño siempre vienen de Health Connect; estrés y variabilidad solo de Gadgetbridge. Con Gadgetbridge, SensorFree te pedirá instalarlo.",
-            "Each measurement you turn on appears as a tab on the main screen once it has data. Blood pressure, weight and sleep always come from Health Connect; stress and variability only from Gadgetbridge. With Gadgetbridge, SensorFree will ask you to install it."
+            "Las mediciones se leen de Health Connect, donde escriben tu reloj y tus aparatos. Cada una aparece como una pestaña cuando tiene datos.",
+            "Measurements are read from Health Connect, where your watch and devices write. Each one appears as a tab once it has data."
         ), 12f, MUTED).apply { setPadding(0, dp(8), 0, 0) })
-
-        card.addView(pill(L.t("Asistente: conectar reloj Huawei", "Guide: connect a Huawei watch")) {
-            // Se cierra esta pantalla para que no guarde encima de lo que cambie el asistente.
-            startActivity(android.content.Intent(this, SetupActivity::class.java))
-            finish()
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
         card.addView(pill(L.t("Compartir con mi PC", "Share with my PC")) {
             startActivity(android.content.Intent(this, ShareActivity::class.java))
-        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
 
         card = column.card(L.t("Fuente de datos", "Data source"))
         val labels = mutableMapOf<EditText, android.widget.TextView>()
@@ -173,8 +159,6 @@ class SettingsActivity : Activity() {
             prefs.limits = new
             prefs.glucoseOn = glucoseTab.isChecked
             prefs.metrics = metricSwitches.filter { it.value.isChecked }.keys
-            prefs.healthSource = if (health == 1) Prefs.GADGETBRIDGE else Prefs.HEALTH_CONNECT
-            if (prefs.metrics.any { Metrics.viaGadgetbridge(it, prefs) } && !GadgetbridgeMetrics.installed(this)) askInstallGadgetbridge()
             prefs.repeatMinutes = (repeat.text.toString().toIntOrNull() ?: 15).coerceIn(5, 120)
             prefs.source = sources[source]
             prefs.dexcomOutsideUs = region.isChecked
@@ -207,21 +191,6 @@ class SettingsActivity : Activity() {
         button(L.t("Permitir funcionar en segundo plano", "Allow background activity")) { permissions.askBattery() }
 
         show(column)
-    }
-
-    /** Gadgetbridge es una app aparte: se pide instalarla y se abre su página de descarga. */
-    private fun askInstallGadgetbridge() {
-        android.app.AlertDialog.Builder(this)
-            .setTitle(L.t("Falta Gadgetbridge", "Gadgetbridge is missing"))
-            .setMessage(L.t(
-                "Para leer tu reloj, SensorFree usa Gadgetbridge, una app abierta y gratuita que se conecta al reloj. Instálala (se descarga de F-Droid), empareja tu reloj en ella y activa su exportación automática. Luego, en la pestaña, elige el archivo que exporta.",
-                "To read your watch, SensorFree uses Gadgetbridge, a free open-source app that connects to the watch. Install it (downloaded from F-Droid), pair your watch in it and turn on its auto export. Then, in the tab, choose the file it exports."
-            ))
-            .setPositiveButton(L.t("Instalar Gadgetbridge", "Install Gadgetbridge")) { _, _ ->
-                runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(GadgetbridgeMetrics.INSTALL_URL))) }
-            }
-            .setNegativeButton(L.t("Más tarde", "Later"), null)
-            .show()
     }
 
     override fun onResume() {

@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.9.0 — 2026-12-17
+- **Gadgetbridge is no longer used.** Health measurements are read only from Health Connect (whatever your watch or apps write there); tabs without data stay hidden. Heart rate variability now comes from Health Connect; stress is removed because Health Connect does not offer it. The Huawei guide and the Gadgetbridge setup assistant are gone. / **Ya no se usa Gadgetbridge.** Las mediciones de salud se leen solo de Health Connect (lo que escriban tu reloj o tus apps); las pestañas sin datos siguen ocultas. La variabilidad cardíaca ahora viene de Health Connect; se quitó el estrés porque Health Connect no lo ofrece. Se eliminaron la guía de Huawei y el asistente de Gadgetbridge.
+
 ## 2.8.0 — 2026-12-16
 - Windows: the main panel has a new **Health** tab with the measurements from your paired phone (heart rate, oxygen, temperature, weight, stress, steps…), following the period chosen at the top (up to 30 days). / Windows: el panel principal tiene una nueva pestaña **Salud** con las mediciones de tu teléfono emparejado (pulso, oxígeno, temperatura, peso, estrés, pasos…), según el periodo elegido arriba (hasta 30 días).
 

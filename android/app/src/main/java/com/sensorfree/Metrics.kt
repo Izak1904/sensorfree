@@ -10,18 +10,12 @@ enum class Vital(val id: String, private val es: String, private val en: String,
     OXYGEN("spo2", "Oxígeno en sangre", "Blood oxygen", "%", 0),
     TEMPERATURE("temp", "Temperatura", "Temperature", "°C", 1),
     WEIGHT("weight", "Peso", "Weight", "kg", 1),
-    // El reposo puede venir de Health Connect o de Gadgetbridge; estrés y variabilidad, solo de Gadgetbridge.
     RESTING("rhr", "Pulso en reposo", "Resting heart rate", "bpm", 0),
-    STRESS("stress", "Estrés", "Stress", "/100", 0),
     HRV("hrv", "Variabilidad cardíaca", "Heart rate variability", "ms", 0),
     STEPS("steps", "Pasos", "Steps", "", 0),
     SLEEP("sleep", "Sueño", "Sleep", "h", 1);
 
     val unit get() = if (this == STEPS) L.t("pasos", "steps") else rawUnit
-    /** Solo se leen de Gadgetbridge. */
-    val gbOnly get() = this == STRESS || this == HRV
-    /** Solo se leen de Health Connect. */
-    val hcOnly get() = this == PRESSURE || this == WEIGHT || this == SLEEP
 
     val title get() = L.t(es, en)
     /** La presión lleva dos valores: máxima y mínima. */
@@ -62,25 +56,15 @@ object Metrics {
             .toSortedMap().values.map { g -> Sample(g.map { it.timeMs }.average().toLong(), g.map { it.a }.average(), g.map { it.b }.average()) }
     }
 
-    /** De dónde se lee cada medición: Gadgetbridge o Health Connect. */
-    fun viaGadgetbridge(v: Vital, prefs: Prefs) = v.gbOnly || (!v.hcOnly && prefs.healthSource == Prefs.GADGETBRIDGE)
+    fun provider(context: android.content.Context, prefs: Prefs, v: Vital): MetricProvider =
+        if (prefs.demo) DemoMetrics() else HealthConnectMetrics(context)
 
-    /** Lee una medición; la temperatura sale del archivo de Gadgetbridge si Health Connect no la tiene. */
-    fun readWithBackup(context: android.content.Context, prefs: Prefs, v: Vital, from: Long, to: Long): List<Sample> {
-        val list = provider(context, prefs, v).read(v, from, to)
-        return if (list.isEmpty() && usesBackup(prefs, v)) GadgetbridgeMetrics(context, prefs).read(v, from, to) else list
-    }
-
-    fun usesBackup(prefs: Prefs, v: Vital) = (v == Vital.TEMPERATURE || v == Vital.RESTING) && !viaGadgetbridge(v, prefs) && !prefs.demo && prefs.gbFile.isNotEmpty()
-
-    fun provider(context: android.content.Context, prefs: Prefs, v: Vital): MetricProvider = when {
-        prefs.demo -> DemoMetrics()
-        viaGadgetbridge(v, prefs) -> GadgetbridgeMetrics(context, prefs)
-        else -> HealthConnectMetrics(context)
-    }
+    /** Lee una medición de Health Connect (o los datos de demostración). */
+    fun read(context: android.content.Context, prefs: Prefs, v: Vital, from: Long, to: Long): List<Sample> =
+        provider(context, prefs, v).read(v, from, to)
 }
 
-enum class MetricStatus { READY, NEEDS_APP, NEEDS_PERMISSION, NEEDS_SETUP, UNAVAILABLE }
+enum class MetricStatus { READY, NEEDS_APP, NEEDS_PERMISSION, UNAVAILABLE }
 
 interface MetricProvider {
     /** Hilo de fondo: dice si se puede leer o qué falta. */
@@ -100,7 +84,6 @@ class DemoMetrics : MetricProvider {
             Vital.TEMPERATURE -> 6 * 60 * 60_000L
             Vital.PRESSURE -> 12 * 60 * 60_000L
             Vital.WEIGHT, Vital.RESTING, Vital.STEPS -> 24 * 60 * 60_000L
-            Vital.STRESS -> 60 * 60_000L
             Vital.HRV -> 6 * 60 * 60_000L
             Vital.SLEEP -> 24 * 60 * 60_000L
         }
@@ -117,7 +100,6 @@ class DemoMetrics : MetricProvider {
                 Vital.PRESSURE -> Sample(t, 121 + 6 * wave, 78 + 4 * wave)
                 Vital.WEIGHT -> Sample(t, 72.0 + 0.4 * wave - (t - from) / 8.64e7 * 0.02)
                 Vital.RESTING -> Sample(t, 58.0 + 3 * wave)
-                Vital.STRESS -> Sample(t, (35.0 + 18 * wave).coerceIn(1.0, 99.0))
                 Vital.HRV -> Sample(t, 48.0 + 12 * wave)
                 Vital.STEPS -> Sample(t, 7500.0 + 2500 * wave)
                 Vital.SLEEP -> Sample(t, 7.0 + 0.7 * wave)
@@ -169,7 +151,12 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
                     r.records.forEach { out.add(Sample(it.time.toEpochMilli(), it.temperature.inCelsius)) }
                     token = r.pageToken
                 }
-                Vital.STRESS, Vital.HRV, Vital.STEPS -> return@runBlocking emptyList()
+                Vital.STEPS -> return@runBlocking emptyList()
+                Vital.HRV -> {
+                    val r = client.readRecords(androidx.health.connect.client.request.ReadRecordsRequest(androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class, range, pageSize = 5000, pageToken = token))
+                    r.records.forEach { out.add(Sample(it.time.toEpochMilli(), it.heartRateVariabilityMillis)) }
+                    token = r.pageToken
+                }
                 Vital.RESTING -> {
                     val r = client.readRecords(androidx.health.connect.client.request.ReadRecordsRequest(androidx.health.connect.client.records.RestingHeartRateRecord::class, range, pageSize = 5000, pageToken = token))
                     r.records.forEach { out.add(Sample(it.time.toEpochMilli(), it.beatsPerMinute.toDouble())) }
@@ -220,7 +207,7 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
         )
         const val PACKAGE = "com.google.android.apps.healthdata"
 
-        fun permissions(metrics: Collection<Vital>): Set<String> = metrics.filter { !it.gbOnly }.map {
+        fun permissions(metrics: Collection<Vital>): Set<String> = metrics.map {
             androidx.health.connect.client.permission.HealthPermission.getReadPermission(
                 when (it) {
                     Vital.HEART -> androidx.health.connect.client.records.HeartRateRecord::class
@@ -231,104 +218,18 @@ class HealthConnectMetrics(private val context: android.content.Context) : Metri
                     Vital.STEPS -> androidx.health.connect.client.records.StepsRecord::class
                     Vital.SLEEP -> androidx.health.connect.client.records.SleepSessionRecord::class
                     Vital.RESTING -> androidx.health.connect.client.records.RestingHeartRateRecord::class
-                    else -> throw IllegalArgumentException(it.id)
+                    Vital.HRV -> androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord::class
                 }
             )
         }.toSet()
     }
 }
 
-/**
- * Lee la base de datos que exporta Gadgetbridge (la app que se conecta al reloj, por ejemplo uno Huawei).
- * Gadgetbridge es otra app: SensorFree solo pide instalarla y lee el archivo que ella misma exporta.
- */
-class GadgetbridgeMetrics(private val context: android.content.Context, private val prefs: Prefs) : MetricProvider {
-    override fun status(metrics: Collection<Vital>): MetricStatus {
-        if (!installed(context)) return MetricStatus.NEEDS_APP
-        val uri = prefs.gbFile.takeIf { it.isNotEmpty() }?.let { android.net.Uri.parse(it) } ?: return MetricStatus.NEEDS_SETUP
-        return try { context.contentResolver.openInputStream(uri)?.close(); MetricStatus.READY } catch (e: Exception) { MetricStatus.NEEDS_SETUP }
-    }
-
-    override fun read(metric: Vital, from: Long, to: Long): List<Sample> {
-        val file = copy() ?: return emptyList()
-        val db = android.database.sqlite.SQLiteDatabase.openDatabase(file.path, null, android.database.sqlite.SQLiteDatabase.OPEN_READONLY)
-        db.use { d ->
-            fun has(table: String) = d.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }
-            fun rows(sql: String, args: Array<String>, map: (android.database.Cursor) -> Sample?): List<Sample> =
-                d.rawQuery(sql, args).use { c -> val out = ArrayList<Sample>(); while (c.moveToNext()) map(c)?.let(out::add); out }
-            // Las muestras de actividad guardan segundos; las demás, milisegundos. Se acepta cualquiera.
-            val lo = from / 1000
-            val hi = to / 1000
-            return when (metric) {
-                Vital.HEART -> if (!has("HUAWEI_ACTIVITY_SAMPLE")) emptyList() else
-                    rows("SELECT TIMESTAMP, HEART_RATE FROM HUAWEI_ACTIVITY_SAMPLE WHERE (TIMESTAMP BETWEEN ? AND ? OR TIMESTAMP BETWEEN ? AND ?) AND HEART_RATE BETWEEN 30 AND 250 ORDER BY TIMESTAMP", arrayOf("$lo", "$hi", "$from", "$to")) {
-                        Sample(Gb.toMillis(it.getLong(0)), it.getDouble(1))
-                    }
-                Vital.OXYGEN -> if (!has("HUAWEI_ACTIVITY_SAMPLE")) emptyList() else
-                    rows("SELECT TIMESTAMP, SPO FROM HUAWEI_ACTIVITY_SAMPLE WHERE (TIMESTAMP BETWEEN ? AND ? OR TIMESTAMP BETWEEN ? AND ?) AND SPO BETWEEN 50 AND 100 ORDER BY TIMESTAMP", arrayOf("$lo", "$hi", "$from", "$to")) {
-                        Sample(Gb.toMillis(it.getLong(0)), it.getDouble(1))
-                    }
-                Vital.RESTING -> if (!has("HUAWEI_ACTIVITY_SAMPLE")) emptyList() else Gb.dailyLast(
-                    rows("SELECT TIMESTAMP, RESTING_HEART_RATE FROM HUAWEI_ACTIVITY_SAMPLE WHERE (TIMESTAMP BETWEEN ? AND ? OR TIMESTAMP BETWEEN ? AND ?) AND RESTING_HEART_RATE BETWEEN 30 AND 150 ORDER BY TIMESTAMP", arrayOf("$lo", "$hi", "$from", "$to")) {
-                        Sample(Gb.toMillis(it.getLong(0)), it.getDouble(1))
-                    })
-                Vital.STEPS -> if (!has("HUAWEI_ACTIVITY_SAMPLE")) emptyList() else Gb.dailySum(
-                    rows("SELECT TIMESTAMP, STEPS FROM HUAWEI_ACTIVITY_SAMPLE WHERE (TIMESTAMP BETWEEN ? AND ? OR TIMESTAMP BETWEEN ? AND ?) AND STEPS > 0 ORDER BY TIMESTAMP", arrayOf("$lo", "$hi", "$from", "$to")) {
-                        Sample(Gb.toMillis(it.getLong(0)), it.getDouble(1))
-                    })
-                Vital.TEMPERATURE -> if (!has("HUAWEI_TEMPERATURE_SAMPLE")) emptyList() else
-                    rows("SELECT TIMESTAMP, TEMPERATURE FROM HUAWEI_TEMPERATURE_SAMPLE WHERE (TIMESTAMP BETWEEN ? AND ? OR TIMESTAMP BETWEEN ? AND ?) AND TEMPERATURE BETWEEN 25 AND 45 ORDER BY TIMESTAMP", arrayOf("$lo", "$hi", "$from", "$to")) {
-                        Sample(Gb.toMillis(it.getLong(0)), it.getDouble(1))
-                    }
-                Vital.STRESS -> if (!has("HUAWEI_STRESS_SAMPLE")) emptyList() else
-                    rows("SELECT TIMESTAMP, STRESS FROM HUAWEI_STRESS_SAMPLE WHERE (TIMESTAMP BETWEEN ? AND ? OR TIMESTAMP BETWEEN ? AND ?) AND STRESS BETWEEN 0 AND 100 ORDER BY TIMESTAMP", arrayOf("$lo", "$hi", "$from", "$to")) {
-                        Sample(Gb.toMillis(it.getLong(0)), it.getDouble(1))
-                    }
-                Vital.HRV -> if (!has("HUAWEI_HRV_VALUE_SAMPLE")) emptyList() else
-                    rows("SELECT TIMESTAMP, VALUE FROM HUAWEI_HRV_VALUE_SAMPLE WHERE (TIMESTAMP BETWEEN ? AND ? OR TIMESTAMP BETWEEN ? AND ?) AND VALUE > 0 ORDER BY TIMESTAMP", arrayOf("$lo", "$hi", "$from", "$to")) {
-                        Sample(Gb.toMillis(it.getLong(0)), it.getDouble(1))
-                    }
-                else -> emptyList()
-            }
-        }
-    }
-
-    /** Copia el archivo exportado a la caché; solo se vuelve a copiar si cambió. */
-    private fun copy(): java.io.File? = synchronized(PACKAGES) {
-        // La pantalla, la búsqueda de pestañas vacías y el envío al PC leen a la vez: solo copia uno.
-        val uri = android.net.Uri.parse(prefs.gbFile)
-        val target = java.io.File(context.cacheDir, "gadgetbridge.db")
-        val stamp = context.contentResolver.query(uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED, android.provider.DocumentsContract.Document.COLUMN_SIZE), null, null, null)
-            ?.use { if (it.moveToFirst()) "${it.getLong(0)}-${it.getLong(1)}" else null }
-        val marker = java.io.File(context.cacheDir, "gadgetbridge.stamp")
-        if (target.exists() && stamp != null && marker.exists() && marker.readText() == "$uri $stamp") return@synchronized target
-        context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } } ?: return@synchronized null
-        if (stamp != null) marker.writeText("$uri $stamp") else marker.delete()
-        target
-    }
-
-    companion object {
-        /** Gadgetbridge (versión normal y de pruebas), publicada en F-Droid y Codeberg, no en Google Play. */
-        val PACKAGES = listOf("nodomain.freeyourgadget.gadgetbridge", "nodomain.freeyourgadget.gadgetbridge.nightly", "nodomain.freeyourgadget.gadgetbridge.nightly_nopebble")
-        const val INSTALL_URL = "https://f-droid.org/packages/nodomain.freeyourgadget.gadgetbridge/"
-
-        fun installed(context: android.content.Context): Boolean {
-            // Solo en una compilación de depuración: un archivo marcador permite probar sin tener Gadgetbridge.
-            val debuggable = context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
-            if (debuggable && java.io.File(context.filesDir, "gb-force").exists()) return true
-            return PACKAGES.any { try { context.packageManager.getPackageInfo(it, 0); true } catch (e: Exception) { false } }
-        }
-    }
-}
-
 /** Una sesión de sueño y los ratos despierto dentro de ella. */
 data class Night(val start: Long, val end: Long, val awake: List<Pair<Long, Long>> = emptyList())
 
-/** Utilidades puras para los datos de Gadgetbridge (se prueban sin teléfono). */
+/** Utilidades puras para agrupar los datos (se prueban sin teléfono). */
 object Gb {
-    /** Segundos o milisegundos: un tiempo menor que 100 000 000 000 se toma como segundos. */
-    fun toMillis(raw: Long) = if (raw < 100_000_000_000L) raw * 1000 else raw
-
     private fun dayStart(ms: Long): Long {
         val c = java.util.Calendar.getInstance().apply { timeInMillis = ms; set(java.util.Calendar.HOUR_OF_DAY, 12); set(java.util.Calendar.MINUTE, 0); set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0) }
         return c.timeInMillis

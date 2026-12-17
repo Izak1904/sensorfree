@@ -14,6 +14,7 @@
 
     <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
     <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE_VARIABILITY" />
     <uses-permission android:name="android.permission.health.READ_BLOOD_PRESSURE" />
     <uses-permission android:name="android.permission.health.READ_OXYGEN_SATURATION" />
     <uses-permission android:name="android.permission.health.READ_BODY_TEMPERATURE" />
@@ -24,9 +25,6 @@
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
-        <package android:name="nodomain.freeyourgadget.gadgetbridge" />
-        <package android:name="nodomain.freeyourgadget.gadgetbridge.nightly" />
-        <package android:name="nodomain.freeyourgadget.gadgetbridge.nightly_nopebble" />
     </queries>
 
     <application
@@ -42,7 +40,6 @@
             </intent-filter>
         </activity>
         <activity android:name=".SettingsActivity" android:exported="false" />
-        <activity android:name=".SetupActivity" android:exported="false" />
         <activity android:name=".ShareActivity" android:exported="false" />
         <!-- Health Connect pide una pantalla que explique el uso de los datos. -->
         <activity android:name=".PrivacyActivity" android:exported="true">

@@ -106,9 +106,6 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
     private var generation = 0
     private var granted = false
     private var all: List<Sample> = emptyList()
-    private val gb get() = Metrics.viaGadgetbridge(metric, prefs)
-    /** Lo que se muestra salió del archivo de Gadgetbridge porque Health Connect no lo tenía. */
-    private var fromFile = false
     private val footer = activity.text("", 12f, MUTED)
 
     init {
@@ -144,9 +141,8 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
 
     private fun act() {
         when (current) {
-            MetricStatus.NEEDS_PERMISSION -> activity.requestHealth(prefs.metrics.filter { !Metrics.viaGadgetbridge(it, prefs) }.toSet())
-            MetricStatus.NEEDS_SETUP -> activity.startActivity(android.content.Intent(activity, SetupActivity::class.java))
-            MetricStatus.NEEDS_APP -> if (gb) activity.startActivity(android.content.Intent(activity, SetupActivity::class.java)) else runCatching {
+            MetricStatus.NEEDS_PERMISSION -> activity.requestHealth(prefs.metrics)
+            MetricStatus.NEEDS_APP -> runCatching {
                 activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=${HealthConnectMetrics.PACKAGE}")))
             }
             else -> {}
@@ -170,21 +166,9 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
                 status = MetricStatus.READY
                 error = L.t("No se pudo leer: ", "Could not read: ") + (e.message ?: e.javaClass.simpleName)
             }
-            // Gadgetbridge no pasa la temperatura de la piel a Health Connect: si allí no hay, se lee de su archivo.
-            var backup = false
-            if (list.isEmpty() && Metrics.usesBackup(prefs, metric)) {
-                val file = runCatching { GadgetbridgeMetrics(activity, prefs).read(metric, now - 30L * 24 * 3_600_000, now) }.getOrDefault(emptyList())
-                if (file.isNotEmpty()) {
-                    list = file
-                    status = MetricStatus.READY
-                    error = null
-                    backup = true
-                }
-            }
             activity.runOnUiThread {
                 if (mine != generation || activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 current = status
-                fromFile = backup
                 granted = status == MetricStatus.READY
                 // Los totales diarios se fechan a mediodía; antes de esa hora, el de hoy se muestra como de ahora.
                 all = list.map { if (it.timeMs > now) it.copy(timeMs = now) else it }
@@ -198,25 +182,14 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
     private fun show(error: String? = null) {
         message.visibility = View.GONE
         action.visibility = View.GONE
-        val skin = if (metric == Vital.TEMPERATURE && (gb || fromFile)) L.t("Es la temperatura de la piel que mide el reloj, no la corporal. ", "This is the skin temperature the watch measures, not body temperature. ") else ""
-        footer.text = skin + if (gb || fromFile) L.t(
-            "Estos datos vienen de Gadgetbridge, la app que se conecta a tu reloj. Se actualizan cuando Gadgetbridge exporta su archivo (conviene cada 1 hora). SensorFree solo los muestra: no los interpreta ni da alertas médicas. Consulta a tu médico.",
-            "This data comes from Gadgetbridge, the app that connects to your watch. It updates when Gadgetbridge exports its file (every 1 hour is best). SensorFree only shows it: it does not interpret it or raise medical alerts. Ask your doctor."
-        ) else L.t(
+        footer.text = L.t(
             "Estos datos vienen de Health Connect (lo que escriben tu reloj o tus aparatos). SensorFree solo los muestra: no los interpreta ni da alertas médicas. Consulta a tu médico.",
             "This data comes from Health Connect (what your watch or devices write). SensorFree only shows it: it does not interpret it or raise medical alerts. Ask your doctor."
         )
         when (current) {
-            MetricStatus.NEEDS_APP -> if (gb) notice(L.t(
-                "Para leer tu reloj SensorFree necesita Gadgetbridge, una app abierta y gratuita. Instálala (se descarga de F-Droid), empareja tu reloj en ella y vuelve aquí.",
-                "To read your watch SensorFree needs Gadgetbridge, a free open-source app. Install it (downloaded from F-Droid), pair your watch in it and come back here."
-            ), L.t("Abrir el asistente", "Open the guide")) else notice(L.t("Instala o actualiza Health Connect para ver esta medición.", "Install or update Health Connect to see this measurement."), L.t("Abrir Google Play", "Open Google Play"))
+            MetricStatus.NEEDS_APP -> notice(L.t("Instala o actualiza Health Connect para ver esta medición.", "Install or update Health Connect to see this measurement."), L.t("Abrir Google Play", "Open Google Play"))
             MetricStatus.UNAVAILABLE -> notice(L.t("Este teléfono no tiene Health Connect.", "This phone does not have Health Connect."), null)
             MetricStatus.NEEDS_PERMISSION -> notice(L.t("Falta tu permiso para leer estos datos de Health Connect.", "Your permission to read this data from Health Connect is missing."), L.t("Dar permiso", "Allow"))
-            MetricStatus.NEEDS_SETUP -> notice(L.t(
-                "Falta conectar tu reloj con Gadgetbridge. El asistente te guía paso a paso.",
-                "Your watch is not connected through Gadgetbridge yet. The guide takes you step by step."
-            ), L.t("Abrir el asistente", "Open the guide"))
             MetricStatus.READY -> {}
         }
         val now = System.currentTimeMillis()
@@ -229,8 +202,7 @@ class MetricTab(private val activity: MainActivity, private val prefs: Prefs, va
         val last = all.lastOrNull()
         if (last == null) {
             value.text = "--"
-            detail.text = error ?: if (granted) (if (gb) L.t("Todavía no hay mediciones de este tipo en el archivo de Gadgetbridge.", "No measurements of this kind in the Gadgetbridge file yet.")
-                else L.t("Todavía no hay mediciones en Health Connect.", "No measurements in Health Connect yet.")) else ""
+            detail.text = error ?: if (granted) L.t("Todavía no hay mediciones en Health Connect.", "No measurements in Health Connect yet.") else ""
         } else {
             value.text = metric.format(last)
             val ago = (now - last.timeMs) / 60_000

@@ -198,7 +198,6 @@ public static class PhoneLink
         "temp" => (L.t("Temperatura", "Temperature"), "°C", 1),
         "weight" => (L.t("Peso", "Weight"), "kg", 1),
         "rhr" => (L.t("Pulso en reposo", "Resting heart rate"), "bpm", 0),
-        "stress" => (L.t("Estrés", "Stress"), "/100", 0),
         "hrv" => (L.t("Variabilidad cardíaca", "Heart rate variability"), "ms", 0),
         "steps" => (L.t("Pasos", "Steps"), L.t("pasos", "steps"), 0),
         "sleep" => (L.t("Sueño", "Sleep"), "h", 1),
