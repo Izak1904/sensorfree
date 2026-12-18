@@ -333,8 +333,7 @@ class GlucoseService : Service() {
                 (if (prefs.demo) " · DEMO" else "")
         }
         return Notification.Builder(this, "status")
-            // En Android 16 la notificación en vivo ya muestra el número como texto junto al icono: con el número también en el icono salía dos veces.
-            .setSmallIcon(if (Build.VERSION.SDK_INT >= 36) Icon.createWithResource(this, R.drawable.ic_launcher) else numberIcon(if (value == null || level == Level.STALE) "--" else value))
+            .setSmallIcon(numberIcon(if (value == null || level == Level.STALE) "--" else value))
             .setContentTitle(title)
             .setContentText(text)
             .setColor(level.color)
@@ -346,10 +345,9 @@ class GlucoseService : Service() {
             .setCategory(Notification.CATEGORY_STATUS)
             .apply { if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE) }
             .apply {
-                // Android 16 y One UI 8: notificación en vivo. El valor sale en la barra de estado, en la pantalla de bloqueo y en el AOD.
+                // Android 16 y One UI 8: notificación en vivo. El número va dibujado en el icono (una sola vez); sin texto extra, para que el chip no lo repita ni lo corte.
                 if (Build.VERSION.SDK_INT >= 36) {
                     addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
-                    setShortCriticalText(if (value == null || level == Level.STALE) "--" else value)
                 }
             }
             .build()

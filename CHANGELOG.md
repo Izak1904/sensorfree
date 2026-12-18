@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.9.3 — 2026-12-17
+- Android 16: the live notification shows the number inside its icon, once (no repeated or cut-off number in the status bar). / Android 16: la notificación en vivo muestra el número dentro del icono, una sola vez (sin número repetido ni cortado en la barra de estado).
+
 ## 2.9.2 — 2026-12-17
 - Android 16: the glucose value no longer appears twice in the status bar (the live notification now uses the app icon next to the number). / Android 16: el valor de glucosa ya no aparece dos veces en la barra de estado (la notificación en vivo usa el icono de la app junto al número).
 
