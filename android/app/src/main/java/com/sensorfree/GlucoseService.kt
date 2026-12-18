@@ -344,6 +344,13 @@ class GlucoseService : Service() {
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_STATUS)
             .apply { if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE) }
+            .apply {
+                // Android 16 y One UI 8: notificación en vivo. El valor sale en la barra de estado, en la pantalla de bloqueo y en el AOD.
+                if (Build.VERSION.SDK_INT >= 36) {
+                    addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+                    setShortCriticalText(if (value == null || level == Level.STALE) "--" else value)
+                }
+            }
             .build()
     }
 

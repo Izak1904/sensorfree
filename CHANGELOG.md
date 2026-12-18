@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.9.1 — 2026-12-17
+- Android 16 / One UI 8: the permanent notification is now a **live notification**, so the glucose value can show in the status bar, on the lock screen and in the Now Bar / Always On Display. Turn it on in Settings → Notifications → Live notifications. / Android 16 / One UI 8: la notificación permanente ahora es una **notificación en vivo**, así el valor de glucosa puede verse en la barra de estado, en la pantalla de bloqueo y en la Now Bar / Always On Display. Actívala en Ajustes → Notificaciones → Notificaciones en vivo.
+
 ## 2.9.0 — 2026-12-17
 - **Gadgetbridge is no longer used.** Health measurements are read only from Health Connect (whatever your watch or apps write there); tabs without data stay hidden. Heart rate variability now comes from Health Connect; stress is removed because Health Connect does not offer it. The Huawei guide and the Gadgetbridge setup assistant are gone. / **Ya no se usa Gadgetbridge.** Las mediciones de salud se leen solo de Health Connect (lo que escriban tu reloj o tus apps); las pestañas sin datos siguen ocultas. La variabilidad cardíaca ahora viene de Health Connect; se quitó el estrés porque Health Connect no lo ofrece. Se eliminaron la guía de Huawei y el asistente de Gadgetbridge.
 
