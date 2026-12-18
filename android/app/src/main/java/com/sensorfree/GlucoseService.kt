@@ -333,7 +333,8 @@ class GlucoseService : Service() {
                 (if (prefs.demo) " · DEMO" else "")
         }
         return Notification.Builder(this, "status")
-            .setSmallIcon(numberIcon(if (value == null || level == Level.STALE) "--" else value))
+            // En Android 16 la notificación en vivo ya muestra el número como texto junto al icono: con el número también en el icono salía dos veces.
+            .setSmallIcon(if (Build.VERSION.SDK_INT >= 36) Icon.createWithResource(this, R.drawable.ic_launcher) else numberIcon(if (value == null || level == Level.STALE) "--" else value))
             .setContentTitle(title)
             .setContentText(text)
             .setColor(level.color)

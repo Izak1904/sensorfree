@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.9.2 — 2026-12-17
+- Android 16: the glucose value no longer appears twice in the status bar (the live notification now uses the app icon next to the number). / Android 16: el valor de glucosa ya no aparece dos veces en la barra de estado (la notificación en vivo usa el icono de la app junto al número).
+
 ## 2.9.1 — 2026-12-17
 - Android 16 / One UI 8: the permanent notification is now a **live notification**, so the glucose value can show in the status bar, on the lock screen and in the Now Bar / Always On Display. Turn it on in Settings → Notifications → Live notifications. / Android 16 / One UI 8: la notificación permanente ahora es una **notificación en vivo**, así el valor de glucosa puede verse en la barra de estado, en la pantalla de bloqueo y en la Now Bar / Always On Display. Actívala en Ajustes → Notificaciones → Notificaciones en vivo.
 
