@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.9.4 — 2026-12-17
+- Android: the glucose notification now has high importance (silent), so its icon goes first in the status bar. It uses a new notification channel, “Current level (always visible)”. / Android: la notificación de glucosa ahora tiene importancia alta (sin sonido), así su icono va primero en la barra de estado. Usa un canal nuevo, «Nivel actual (siempre visible)».
+
 ## 2.9.3 — 2026-12-17
 - Android 16: the live notification shows the number inside its icon, once (no repeated or cut-off number in the status bar). / Android 16: la notificación en vivo muestra el número dentro del icono, una sola vez (sin número repetido ni cortado en la barra de estado).
 

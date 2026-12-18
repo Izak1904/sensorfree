@@ -248,6 +248,14 @@ class GlucoseService : Service() {
                 setShowBadge(false)
                 lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             })
+        // Importancia alta (sin sonido ni vibración) para que su icono sea el primero de la barra de estado. Canal nuevo: Android no deja subir la importancia de uno ya creado.
+        manager.createNotificationChannel(
+            NotificationChannel("level_top", L.t("Nivel actual (siempre visible)", "Current level (always visible)"), NotificationManager.IMPORTANCE_HIGH).apply {
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            })
         manager.createNotificationChannel(
             NotificationChannel("watch", L.t("Cambios (reloj)", "Changes (watch)"), NotificationManager.IMPORTANCE_DEFAULT).apply {
                 setSound(null, null)
@@ -332,7 +340,7 @@ class GlucoseService : Service() {
                 (if (State.error != null) L.t(" · sin conexión", " · offline") else "") +
                 (if (prefs.demo) " · DEMO" else "")
         }
-        return Notification.Builder(this, "status")
+        return Notification.Builder(this, "level_top")
             .setSmallIcon(numberIcon(if (value == null || level == Level.STALE) "--" else value))
             .setContentTitle(title)
             .setContentText(text)
@@ -343,6 +351,7 @@ class GlucoseService : Service() {
             .setShowWhen(false)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setCategory(Notification.CATEGORY_STATUS)
+            .setPriority(Notification.PRIORITY_MAX)
             .apply { if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE) }
             .apply {
                 // Android 16 y One UI 8: notificación en vivo. El número va dibujado en el icono (una sola vez); sin texto extra, para que el chip no lo repita ni lo corte.
