@@ -61,6 +61,7 @@ object State {
 class GlucoseService : Service() {
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
+    private val removeWatch = Runnable { getSystemService(NotificationManager::class.java).cancel(ID_WATCH) }
     private lateinit var prefs: Prefs
     private var source: GlucoseSource? = null
     private var nextFetch = 0L
@@ -232,6 +233,9 @@ class GlucoseService : Service() {
             // Se borra antes para que el reloj la reciba como nueva y vuelva a vibrar.
             manager.cancel(ID_WATCH)
             manager.notify(ID_WATCH, watchNotification(level, reading, it))
+            // El reloj ya recibió el aviso: se retira pronto para que el número no quede repetido en la barra de estado y en el panel.
+            main.removeCallbacks(removeWatch)
+            main.postDelayed(removeWatch, 60_000)
         }
         if (level == Level.IN_RANGE) manager.cancel(ID_ALERT)
         if (State.alerts.shouldAlert(level, prefs.repeatMinutes, now) && prefs.alerts)
@@ -353,12 +357,6 @@ class GlucoseService : Service() {
             .setCategory(Notification.CATEGORY_STATUS)
             .setPriority(Notification.PRIORITY_MAX)
             .apply { if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE) }
-            .apply {
-                // Android 16 y One UI 8: notificación en vivo. El número va dibujado en el icono (una sola vez); sin texto extra, para que el chip no lo repita ni lo corte.
-                if (Build.VERSION.SDK_INT >= 36) {
-                    addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
-                }
-            }
             .build()
     }
 

@@ -2,6 +2,9 @@
 
 Versions follow / Las versiones siguen [SemVer](https://semver.org): `MAJOR.MINOR.PATCH`.
 
+## 2.9.5 — 2026-12-19
+- Android: the glucose value shows only once in the status bar. The notice sent to the watch is removed after a minute, and the Android 16 live notification (which drew the number twice) is off again. / Android: el valor de glucosa se ve una sola vez en la barra de estado. El aviso que se envía al reloj se retira al minuto, y la notificación en vivo de Android 16 (que dibujaba el número dos veces) vuelve a estar desactivada.
+
 ## 2.9.4 — 2026-12-17
 - Android: the glucose notification now has high importance (silent), so its icon goes first in the status bar. It uses a new notification channel, “Current level (always visible)”. / Android: la notificación de glucosa ahora tiene importancia alta (sin sonido), así su icono va primero en la barra de estado. Usa un canal nuevo, «Nivel actual (siempre visible)».
 
